@@ -15,12 +15,16 @@ Or press **Quick Match** to share a public forest with whoever else is looking. 
 
 ## How to survive
 
-Gather twigs, pebbles, moss, mushrooms and amber resin. Craft a torch before dark. Build a campfire: trolls will not step near fire. Trolls see you from far away, so sneak in tall grass, ferns or under mushroom caps to vanish. Tree trunks block their sight. Find the 5 ember seeds.
+Gather twigs, pebbles, moss, mushrooms and amber resin. Craft a torch before dark. Build a campfire: trolls will not step near fire. Open **Craft** and pick **Goblin hut** to build a whole hut (floor, walls, roof and bed) in one go; under its roof the trolls cannot see you. Sneak in tall grass, ferns or under mushroom caps to vanish. Tree trunks block their sight.
+
+If a troll hunts you, you have choices. Climb one of the great trees (press Use by its trunk): high up, the trolls cannot see you. Or swim across the river: trolls will not cross running water. They also give up after a while.
+
+The wood has old places to find: **Emberhollow**, a goblin village by the river with a bridge, a trader's cart and goblins to talk to; **the Elder Stones**; **the Hollow Tower**; and **the Bone Ford**. Climb high to spot them; the compass at the top of the screen points the way. Find the 5 ember seeds.
 
 ## Controls
 
-- **Keyboard and mouse:** WASD move, Shift run, drag the mouse to look, Space jump, C sneak, E gather, F torch, Q throw, B craft and build, R rotate, click to place.
-- **Phones and tablets:** left thumb moves (push to the edge to run), right thumb looks around, tap pack items to eat.
+- **Keyboard and mouse:** WASD move, Shift run, drag the mouse to look, Space jump (or let go when climbing), C sneak, E gather, talk or climb (W/S up and down, A/D round the trunk), F torch, Q throw, B craft and build, R rotate, click to place.
+- **Phones and tablets:** left thumb moves (push to the edge to run), right thumb looks around, tap pack items to eat, tap **Use** by a great tree to climb.
 
 ## Running it yourself
 

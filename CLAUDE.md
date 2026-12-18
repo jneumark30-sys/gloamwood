@@ -1,6 +1,6 @@
 # Gloamwood
 
-Browser 3D co-op survival game. You are a tiny goblin in a giant dark forest; giant trolls hunt you. (v1 and v2 had gnomes; v3 swapped the player to goblins.) Inspired by clips of Trollheim: Gnomes, but with original characters, names and art (do not copy that game's designs or assets).
+Browser 3D co-op survival game. You are a tiny goblin in a giant dark forest; giant trolls hunt you. (v1 and v2 had gnomes; v3 swapped the player to goblins; v4 added the river, places, climbing, huts and calmer trolls.) Inspired by clips of Trollheim: Gnomes, but with original characters, names and art (do not copy that game's designs or assets).
 
 ## Layout
 
@@ -14,10 +14,10 @@ Browser 3D co-op survival game. You are a tiny goblin in a giant dark forest; gi
 
 ## Gameplay (v1)
 
-- Seeded world (`mulberry32(90210)`) so every player generates the same forest. Terrain height is the analytic function `H(x, z)`, used by gameplay. The ground mesh adds visual hummocks (see Graphics).
+- Seeded world (`mulberry32(90210)`) so every player generates the same forest. Terrain height is the analytic function `H(x, z)` (since v4, the old `H0` with the river carved in), used by gameplay. The ground mesh adds visual hummocks (see Graphics).
 - Player: touch joystick plus drag-look, or WASD and mouse. Sprint, sneak, jump, stamina.
 - Stealth: `P.vis` (how visible you are) and `P.noise`. Cover zones (grass thickets, ferns, mushroom caps, roofs) hide a sneaking goblin. Tree trunks block troll line of sight (`losBlocked`).
-- Trolls: 3, state machine `WANDER / ALERT / CHASE / SWING / SEARCH` in `trollAI`. They will not walk within 11 units of a campfire.
+- Trolls: 3, state machine `WANDER / ALERT / CHASE / SWING / SEARCH` in `trollAI`. They will not walk within 11 units of a campfire. (v4 made them calmer; see The lands.)
 - Gathering (instanced resource meshes that respawn), crafting (torch, moss cloak, pebble sling), building on a 1.5-unit grid (wall, floor, roof, campfire, bed).
 - Survival: health, food, warmth; day/night cycle of 420 s with night starting at phase 0.62.
 - Goal: find 5 ember seeds.
@@ -50,6 +50,36 @@ All visual; gameplay, the world seed, saves and the presence format are unchange
 - **Fire**: `makeFlame` (three additive noise-flame quads billboarded around world up, plus a glow sprite) and `makeSparks` (GPU-animated points). Used for the torch and campfires.
 - **Camera**: over the right shoulder, 4.6 units back by default (wheel 2.5 to 11). It pulls in instead of clipping a trunk.
 - **HUD**: thin bars, pill chips, blurred panels. All v1 element IDs are kept.
+
+## The lands (v4)
+
+The user asked for calmer trolls, a darker mood, easier homes, civilisations to find, rivers and climbable trees. These change gameplay on purpose. Co-op and saves still work: the world is still the same for every player, presence only gained two flag bits, and the save only gained a field.
+
+- **River** (`p0`, inserted right after `H0` in the script): a river winds north to south through the east of the wood, along `rivX(z)`. `H0` is the old terrain. `H` carves the channel into it, so the ground mesh, physics and every player agree. `rivS(x, z)` is the signed distance across the flow, `waterY(z)` the water level (a smoothed table of the banks), and `waterDepth`, `inRiver`, `dry`. Scattered things that landed in the river or in a place are pushed out with `away()` / `dry()`, which use no random numbers, so `R` is drawn exactly as before. That moved a few resources, embers and troll spawns compared with v3.
+  - Water is one ribbon mesh with a scrolling normal map and a faked sky reflection (the scene has no environment map). Its triangles must face up, or it is culled from above.
+  - Wading is slower and swimming slower still. Swimming puts the torch out and chills you at night. Falls faster than `vy -23` hurt, but not into deep water.
+  - Trolls will not cross running water. `trollMove` refuses steps toward the centre line, and `newWaypoint` keeps them on their own bank.
+- **Places** (`PLACES`, sited by `siteLands()` right after the giant trees, before anything else is scattered):
+  - **Emberhollow**, a goblin village: 6 huts, a bonfire and braziers, a well, Grik's cart (`CACHES`, take supplies once per in-game day) and 5 goblins to talk to (`NPCS`). Bram and Wort reveal other places.
+  - **A bridge** next to the village. `bridgeZ()` keeps both ends clear of giant trees, and `groundAt()` lets you walk its deck.
+  - **The Elder Stones**: a rune circle that trolls will not enter (`WARD_ONLY`).
+  - **The Hollow Tower**: you can climb it, and it has a chest.
+  - **The Bone Ford**: a troll skeleton by the river.
+  - The village fires sit in `WARDS`; `reindexPieces` appends them to `fires`, so they warm you and keep trolls away like campfires.
+  - Places are discovered by walking within `r + 12`. They are "seen" by looking out from high in a tree or the tower, or by a goblin telling you. The **compass** (`#compass`) shows the winds, found places (◆), seen places (?) and your bed (⌂).
+- **Climbing** (`CLIMBS`: every giant tree plus the tower): Use next to a trunk starts it. W/S go up and down, A/D go round, and Space (Jump on touch) lets go. Climbing uses stamina; tired goblins slide down. Above 9 m trolls cannot see or hear you. Above the `look` height you see the places. The camera keeps clear of the trunk at your height, and you may look around freely. Presence flag `32` means climbing, so others see the climbing pose.
+- **Calmer trolls**:
+  - Sight is 50 at night and 30 by day (was 72/52), with a narrower view cone. Hearing is 70%.
+  - Awareness grows more slowly and fades faster.
+  - Chase speed is 9.5 at night and 8 by day (was 13/11.5).
+  - A hit does 24 damage (was 42).
+  - After each swing a troll catches its breath, and after two swings it gives up for 30 s. A chase longer than 22 s also ends with a 30–35 s rest.
+  - New goblins get 45 s of grace, and respawns get 25 s. Presence flag `64` hides them from trolls.
+- **Easier homes**:
+  - Pieces are cheaper: wall 1 twig, floor 1 twig, roof 1 twig and 1 moss, campfire 2 twigs, 2 pebbles and 1 resin, bed 3 moss.
+  - **Goblin hut** (build type 5) places a floor, three walls, a roof and a bed in one go for 5 twigs and 4 moss. `hutParts()` expands it into ordinary pieces (types 0–4), so the save and presence formats are unchanged.
+- **Darker look**: colder, darker day fog and sky, deeper dusk, less saturation, a stronger vignette, and mist and wisps over the water at night.
+- **Save**: adds `lands: { f: found ids, s: seen ids, c: { cacheId: day taken } }`.
 
 ## Ideas for later
 

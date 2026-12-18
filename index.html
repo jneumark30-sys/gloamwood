@@ -65,6 +65,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 <div id="shade" class="hide"></div>
 <div id="vig"></div>
 <div id="hud" class="hide">
+  <div id="compass"><div id="cmpI"></div></div>
   <div id="bars">
     <div class="bar" id="bHp"><i></i><span>Health</span></div>
     <div class="bar" id="bFood"><i></i><span>Food</span></div>
@@ -116,6 +117,16 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #pName{font-size:15px}
 #pName b{font-size:22px;letter-spacing:3px;color:var(--amber);font-weight:700}
 #pMsg.err{color:#ff9a86}
+#compass{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(62vw,440px);height:36px;pointer-events:none;border-radius:12px;background:linear-gradient(90deg,transparent,rgba(8,10,9,.55) 18%,rgba(8,10,9,.55) 82%,transparent);overflow:hidden}
+#cmpI{position:absolute;inset:0}
+#cmpI span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap;font-size:12px;line-height:18px;color:var(--dim)}
+#cmpI .cd{color:var(--ink);font-weight:700;font-size:13px}
+#cmpI .cp{color:var(--amber)}
+#cmpI .cq{color:#9fc4d8}
+#cmpI .cc{color:var(--green)}
+#cmpI .cn{top:17px;font-size:11px;line-height:16px}
+@media (max-width:640px){#compass{top:calc(max(8px,env(safe-area-inset-top)) + 80px);width:40vw}}
+#cmpI em{font-style:normal;opacity:.7;font-size:11px}
 </style>
 <div id="menu" class="overlay">
   <div class="card">
@@ -143,6 +154,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
     <h2>How to survive</h2>
     <p>Gather twigs, pebbles, moss, mushrooms and amber resin. Craft a torch before dark. Build a campfire: trolls will not step near fire.</p>
     <p>Trolls see you from far away. Sneak in tall grass, ferns or under mushroom caps to vanish. Tree trunks block their sight.</p>
+    <p>Trolls will not cross running water. Climb the great trees to hide from them and to see far. Somewhere in the wood are a goblin village, a ring of old stones, a ruined tower and the bones of a troll.</p>
     <p class="small" id="ctl"></p>
   </div>
 </div>
@@ -179,7 +191,67 @@ const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 const WORLD_R = 165;
 const DAY_LEN = 420;                      // seconds for a full day
 const NIGHT_AT = 0.62;                    // phase where night begins
-function H(x, z) { return Math.sin(x * 0.023) * 2.6 + Math.cos(z * 0.019) * 2.6 + Math.sin((x + z) * 0.057) * 1.1 + Math.sin(x * 0.13 + 1.3) * Math.cos(z * 0.11) * 0.45; }
+function H0(x, z) { return Math.sin(x * 0.023) * 2.6 + Math.cos(z * 0.019) * 2.6 + Math.sin((x + z) * 0.057) * 1.1 + Math.sin(x * 0.13 + 1.3) * Math.cos(z * 0.11) * 0.45; }
+/* ---------- the river ----------
+   A river runs north to south through the east of the wood. H0 is the old terrain; H carves the channel into it,
+   so every player gets the same riverbed. The water level follows the land along the river, smoothed, and always
+   sits a little below both banks. Trolls will not cross running water. */
+const RIV_W = 5.2, RIV_BANK = 4.5, RIV_DEPTH = 1.9;
+const rivX = z => 58 + 20 * Math.sin(z * 0.011 + 0.6) + 8 * Math.sin(z * 0.029 + 2.1);
+const rivDX = z => 0.22 * Math.cos(z * 0.011 + 0.6) + 0.232 * Math.cos(z * 0.029 + 2.1);
+// distance across the flow from the centre line: negative on the west bank, positive on the east
+const rivS = (x, z) => (x - rivX(z)) / Math.sqrt(1 + rivDX(z) ** 2);
+const RIV_Z0 = -340, RIV_N = 341;
+const rivLvl = (() => {
+  const m = new Float32Array(RIV_N), out = new Float32Array(RIV_N);
+  for (let i = 0; i < RIV_N; i++) { const z = RIV_Z0 + i * 2, c = rivX(z); m[i] = Math.min(H0(c, z), H0(c - RIV_W, z), H0(c + RIV_W, z), H0(c - RIV_W - 2.5, z), H0(c + RIV_W + 2.5, z)); }
+  for (let i = 0; i < RIV_N; i++) { let s = 0; for (let k = -8; k <= 8; k++) s += m[clamp(i + k, 0, RIV_N - 1)]; out[i] = Math.min(s / 17, m[i]) - 0.55; }
+  return out;
+})();
+function waterY(z) { const f = clamp((z - RIV_Z0) / 2, 0, RIV_N - 1.001), i = Math.floor(f); return lerp(rivLvl[i], rivLvl[i + 1], f - i); }
+function H(x, z) {
+  const h = H0(x, z), d = Math.abs(rivS(x, z));
+  if (d >= RIV_W + RIV_BANK) return h;
+  const w = waterY(z), t = (d - RIV_W) / RIV_BANK;
+  return Math.min(h, d < RIV_W ? w + 0.12 - RIV_DEPTH * (1 - (d / RIV_W) ** 2) : lerp(w + 0.12, h, t * t * (3 - 2 * t)));
+}
+const inRiver = (x, z, pad = 0) => Math.abs(rivS(x, z)) < RIV_W + pad;
+const waterDepth = (x, z) => inRiver(x, z, 0.4) ? Math.max(0, waterY(z) - H(x, z)) : 0;
+// push a point that landed in the river out to the nearer bank (no random numbers, so the world seed is untouched)
+function dry(x, z, pad = 0) {
+  const s = rivS(x, z), lim = RIV_W + 0.8 + pad; if (Math.abs(s) >= lim) return [x, z];
+  return [x + ((s >= 0 ? lim : -lim) - s) * Math.sqrt(1 + rivDX(z) ** 2), z];
+}
+const WARDS = [], WARD_ONLY = [];   // village fires (light, warmth, trolls keep away) and places trolls avoid without a fire
+
+/* --- the old places of the wood: sited right after the giant trees, so later scattering keeps clear of them --- */
+const PLACES = [
+  { id: 'village', name: 'Emberhollow', r: 16, tx: () => rivX(-55) - 27, tz: -55, say: 'Emberhollow, a goblin village. Trolls keep away from its fires.' },
+  { id: 'stones', name: 'the Elder Stones', r: 11, tx: () => -118, tz: -48, say: 'The Elder Stones. Runes older than the trees, and no troll will step inside the ring.' },
+  { id: 'tower', name: 'the Hollow Tower', r: 8, tx: () => -62, tz: 118, say: 'The Hollow Tower. Whoever built it is long gone. Climb it to see far.' },
+  { id: 'bones', name: 'the Bone Ford', r: 10, tx: () => rivX(112) - 20, tz: 112, say: 'The Bone Ford. A troll tried to cross the river here, long ago.' },
+];
+function siteLands() {
+  for (const p of PLACES) {
+    const x0 = p.tx(), z0 = p.tz; p.x = x0; p.z = z0;
+    for (let k = 0; k < 600; k++) {
+      const a = k * 2.39996, d = Math.sqrt(k) * 2.2, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d;
+      if (Math.hypot(x, z) > WORLD_R - p.r - 4 || Math.hypot(x, z) < 30) continue;
+      if (trees.some(t => Math.hypot(t.x - x, t.z - z) < t.cr + p.r + 2)) continue;
+      if (Math.abs(rivS(x, z)) < RIV_W + p.r + 3) continue;
+      if (PLACES.some(q => q !== p && q.x !== undefined && q.done && Math.hypot(q.x - x, q.z - z) < q.r + p.r + 10)) continue;
+      p.x = x; p.z = z; break;
+    }
+    p.done = true;
+  }
+}
+// keep scattered things out of the places
+function clearPlaces(x, z, pad = 0) {
+  for (const p of PLACES) { if (!p.done) continue; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1, lim = p.r + pad + 0.5; if (d < lim) { x = p.x + dx / d * lim; z = p.z + dz / d * lim; } }
+  return [x, z];
+}
+const away = (x, z, pad = 0) => { const [a, b] = clearPlaces(x, z, pad); return dry(a, b, pad); };
+const P_ = id => PLACES.find(p => p.id === id);
 
 /* ---------- extra randomness and noise for the graphics (never touches the world seed R) ---------- */
 const RL = mulberry32(31337);             // fallen logs and saplings: they collide, so every player must build the same ones
@@ -614,6 +686,7 @@ for (let i = 0; i < 600 && trees.length < 30; i++) {
   if (d < 36 || trees.some(t => Math.hypot(t.x - x, t.z - z) < t.r + r + 22)) continue;
   trees.push({ x, z, r, cr: r * 1.45 });
 }
+siteLands();
 function trunkGeo(seed, lo = false) {
   const seg = lo ? 16 : 48, ys = []; if (lo) ys.push(0, 1.5, 4, 8, 16, 30, 60, 120, 180, 240); else for (let y = 0; y <= 240;) { ys.push(y); y += y < 12 ? 0.75 : y < 40 ? 3 : 20; }
   const fins = []; for (let k = 0; k < 7; k++) fins.push([k / 7 * TAU + (hash2(k, seed) - 0.5) * 0.6, 0.7 + hash2(k, seed + 9) * 0.6]);
@@ -633,7 +706,7 @@ const barkMat = enh(std({ map: BARK.map, normalMap: BARK.normal, normalScale: ne
 for (const t of trees) { t.rot = R() * TAU; obstacles.push({ x: t.x, z: t.z, r: t.cr }); }
 trees.forEach((t, i) => { const m = mk(TG[i % 3], barkMat, t.x, H(t.x, t.z) - 2, t.z); m.scale.set(t.r, 1, t.r); m.rotation.y = t.rot; m.castShadow = m.receiveShadow = true; scene.add(m); });
 const inTree = (x, z, pad = 0) => trees.some(t => (x - t.x) ** 2 + (z - t.z) ** 2 < (t.cr + pad) ** 2);
-function freeSpot(minD, maxD, pad = 1) { for (let i = 0; i < 60; i++) { const a = R() * TAU, d = Math.sqrt(lerp(minD * minD, maxD * maxD, R())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad)) return [x, z]; } return [0, 0]; }
+function freeSpot(minD, maxD, pad = 1) { for (let i = 0; i < 60; i++) { const a = R() * TAU, d = Math.sqrt(lerp(minD * minD, maxD * maxD, R())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad)) return away(x, z, pad); } return [0, 0]; }
 function losBlocked(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
   for (const t of trees) { const u = clamp(((t.x - ax) * dx + (t.z - az) * dz) / l2, 0, 1), px = ax + dx * u - t.x, pz = az + dz * u - t.z; if (px * px + pz * pz < t.r * t.r) return true; }
@@ -713,6 +786,7 @@ const RT = {
 };
 const resources = [], resMesh = {};
 function addRes(type, geo, mat, list) {
+  for (const o of list) { const [x, z] = away(o.x, o.z, 0.6); if (x !== o.x || z !== o.z) { o.y += H(x, z) - H(o.x, o.z); o.x = x; o.z = z; } }   // out of the river and the places
   const m = new THREE.InstancedMesh(geo, mat, list.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
   list.forEach((o, i) => { dummy.position.set(o.x, o.y + hum(o.x, o.z), o.z); dummy.rotation.set(0, R() * TAU, 0); dummy.scale.setScalar(o.s || 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); resources.push({ type, x: o.x, y: o.y, z: o.z, i, alive: true, at: 0, mat: dummy.matrix.clone() }); });
   scene.add(m); resMesh[type] = m;
@@ -749,7 +823,7 @@ const bushMat = enh(std({ map: BUSHT, alphaTest: 0.4, roughness: 0.85, color: 0x
 const EMBERS = 5, embers = [];
 const emberCoreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.16).multiplyScalar(6), fog: false }), emberG = new THREE.IcosahedronGeometry(0.45, 2);
 for (let i = 0; i < EMBERS; i++) {
-  let x = 0, z = 0; for (let k = 0; k < 30; k++) { const a = i * TAU / EMBERS + rr(-0.4, 0.4), d = rr(95, 140); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 4)) break; }
+  let x = 0, z = 0; for (let k = 0; k < 30; k++) { const a = i * TAU / EMBERS + rr(-0.4, 0.4), d = rr(95, 140); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 4)) break; } [x, z] = away(x, z, 2);
   const g = new THREE.Group(); g.position.set(x, GY(x, z) + 1.3, z);
   g.add(mk(emberG, emberCoreM));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1, 0.45, 0.12).multiplyScalar(2), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.75 })); s.scale.setScalar(7); g.add(s);
@@ -984,14 +1058,14 @@ function makeTroll(i) {
 }
 const trolls = [];
 for (let i = 0; i < 3; i++) {
-  let x = 0, z = 0; for (let k = 0; k < 40; k++) { const a = i * TAU / 3 + 0.9 + rr(-0.3, 0.3), d = rr(85, 125); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 8)) break; }
+  let x = 0, z = 0; for (let k = 0; k < 40; k++) { const a = i * TAU / 3 + 0.9 + rr(-0.3, 0.3), d = rr(85, 125); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 8)) break; } [x, z] = away(x, z, 8);
   const g = makeTroll(i); g.scale.setScalar(rr(0.92, 1.12)); scene.add(g);
   trolls.push({ g, x, z, nx: x, nz: z, yaw: R() * TAU, nyaw: 0, state: WANDER, aware: 0, tx: x, tz: z, timer: 0, lost: 0, fear: 0, phase: i, step: 0, mv: 0, swingT: 0, hitDone: false, target: null, lk: [x, z], focus: [0, 0], px: x, pz: z });
 }
 
 
 /* ---------- fallen giant logs and pine saplings: they collide, so they use their own seed (RL) and are the same for every player ---------- */
-const clearOf = (x, z, pad) => !inTree(x, z, pad) && Math.hypot(x, z) > 16 && !embers.some(e => Math.hypot(e.x - x, e.z - z) < pad + 6) && !resources.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (pad + 1.2) ** 2) && !rocks.some(o => Math.hypot(o.x - x, o.z - z) < o.s + pad);
+const clearOf = (x, z, pad) => !inTree(x, z, pad) && !inRiver(x, z, pad + 1) && !PLACES.some(p => Math.hypot(p.x - x, p.z - z) < p.r + pad) && Math.hypot(x, z) > 16 && !embers.some(e => Math.hypot(e.x - x, e.z - z) < pad + 6) && !resources.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (pad + 1.2) ** 2) && !rocks.some(o => Math.hypot(o.x - x, o.z - z) < o.s + pad);
 const segD = (l, x, z) => { const t = clamp((x - l.x) * l.dx + (z - l.z) * l.dz, -l.len / 2, l.len / 2); return Math.hypot(x - l.x - l.dx * t, z - l.z - l.dz * t); };
 const logs = [], saplings = [];
 const sapBarkMat = enh(std({ map: BARK.map, normalMap: BARK.normal, color: 0xc8b0a0, roughness: 0.95 }), { moss: { space: 'world', lo: 0.5, hi: 0.85, amt: 0.7, scale: 0.6 } });
@@ -1052,7 +1126,7 @@ let canopyMat, leafMat, glowCapMat, flowerHeadMat, shafts, motes;
 
 /* ---------- small things on the forest floor: white flowers, fallen leaves, glowing mushrooms ---------- */
 {
-  const spot = (minD, pad) => { for (let i = 0; i < 40; i++) { const a = RD() * TAU, d = Math.sqrt(lerp(minD * minD, (WORLD_R - 4) ** 2, RD())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad)) return [x, z]; } return [0, 0]; };
+  const spot = (minD, pad) => { for (let i = 0; i < 40; i++) { const a = RD() * TAU, d = Math.sqrt(lerp(minD * minD, (WORLD_R - 4) ** 2, RD())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad) && !inRiver(x, z, pad + 1) && !PLACES.some(p => Math.hypot(p.x - x, p.z - z) < p.r + pad)) return [x, z]; } return [0, 0]; };
   const fl = [];
   for (let p = 0; p < 40; p++) { const [cx, cz] = spot(8, 2); for (let i = 0, n = 8 + ((RD() * 10) | 0); i < n; i++) { const a = RD() * TAU, d = Math.sqrt(RD()) * 3; fl.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d, rd(0.7, 1.4), RD() * TAU, rd(-0.25, 0.25), rd(-0.25, 0.25), rd(0.8, 1.2)]); } }
   flowerHeadMat = std({ map: FLOWER, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, emissive: 0xffffff, emissiveMap: FLOWER, emissiveIntensity: 0 });
@@ -1129,11 +1203,12 @@ let canopyMat, leafMat, glowCapMat, flowerHeadMat, shafts, motes;
 
 /* ---------- camp pieces: woven twig walls, plank floors, moss-thatch roofs, stone-ringed campfires, moss beds ---------- */
 const PIECES = [
-  { n: 'Twig wall', d: 'Blocks your path, not a troll.', cost: { twig: 2 } },
-  { n: 'Bark floor', d: 'A dry place to stand.', cost: { twig: 1, moss: 1 } },
-  { n: 'Moss roof', d: 'Hides you and holds warmth.', cost: { twig: 1, moss: 2 } },
-  { n: 'Campfire', d: 'Warmth, light, and trolls keep away.', cost: { twig: 3, pebble: 3, resin: 1 } },
-  { n: 'Moss bed', d: 'You wake here if you fall.', cost: { moss: 5 } }
+  { n: 'Twig wall', d: 'Blocks your path, not a troll.', cost: { twig: 1 } },
+  { n: 'Bark floor', d: 'A dry place to stand.', cost: { twig: 1 } },
+  { n: 'Moss roof', d: 'Hides you and holds warmth.', cost: { twig: 1, moss: 1 } },
+  { n: 'Campfire', d: 'Warmth, light, and trolls keep away.', cost: { twig: 2, pebble: 2, resin: 1 } },
+  { n: 'Moss bed', d: 'You wake here if you fall.', cost: { moss: 3 } },
+  { n: 'Goblin hut', d: 'A floor, three walls, a roof and a bed in one go. Hidden and warm inside.', cost: { twig: 5, moss: 4 } }
 ];
 const rep = (t, x, y) => { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; };
 const pG = (() => {
@@ -1159,6 +1234,7 @@ const pM = {
 };
 function makePiece(t, ghost) {
   const g = new THREE.Group();
+  if (t === 5) { for (const q of hutParts(0, 0, 0, 0)) { const o = makePiece(q.t, ghost); o.position.set(q.x, 0, q.z); o.rotation.y = q.r * Math.PI / 2; g.add(o); } return g; }   // the hut kit: its parts, for the ghost
   if (t === 0) { g.add(mk(pG.panel, pM.twig, 0, 0.975, 0), mk(pG.pole, pM.bark, -1.42, 1.1, 0), mk(pG.pole, pM.bark, 1.42, 1.1, 0), mk(pG.rail, pM.bark, 0, 2.7, 0.11), mk(pG.rail, pM.bark, 0, 0.8, 0.11)); }
   else if (t === 1) g.add(mk(pG.floor, pM.plank, 0, -0.22, 0));
   else if (t === 2) { g.add(mk(pG.roof, pM.thatch, 0, 3.75, 0)); for (const [x, z] of [[-1.42, -1.42], [1.42, -1.42], [-1.42, 1.42], [1.42, 1.42]]) g.add(mk(pG.post, pM.bark, x, 1.55, z)); }
@@ -1183,9 +1259,14 @@ const pieceRoot = new THREE.Group(); scene.add(pieceRoot);
 let myPieces = [], orphanPieces = [], walls = [], fires = [], roofs = [], bDirty = true;
 const remotes = new Map();
 function placePieceObj(p) { p.obj = makePiece(p.t); p.obj.position.set(p.x, p.y, p.z); p.obj.rotation.y = p.r * Math.PI / 2; pieceRoot.add(p.obj); return p; }
-function reindexPieces() { walls = []; fires = []; roofs = []; const add = l => { for (const p of l) { if (p.t === 0) walls.push(p); else if (p.t === 3) fires.push(p); else if (p.t === 2) roofs.push(p); } }; add(myPieces); add(orphanPieces); for (const r of remotes.values()) add(r.pieces); seatPieces(); }
+function reindexPieces() { walls = []; fires = []; roofs = []; const add = l => { for (const p of l) { if (p.t === 0) walls.push(p); else if (p.t === 3) fires.push(p); else if (p.t === 2) roofs.push(p); } }; add(myPieces); add(orphanPieces); for (const r of remotes.values()) add(r.pieces); seatPieces(); fires.push(...WARDS); }
 const encPieces = l => { const a = []; for (const p of l.slice(0, 110)) a.push(p.t, Math.round(p.x * 2), Math.round(p.z * 2), Math.round(p.y * 2), p.r); return a; };
 function decPieces(a) { const out = []; if (!Array.isArray(a)) return out; for (let i = 0; i + 4 < a.length && i < 550; i += 5) { const t = a[i] | 0, x = num(a[i + 1]) / 2, z = num(a[i + 2]) / 2, y = num(a[i + 3]) / 2, r = a[i + 4] & 3; if (t < 0 || t > 4 || Math.abs(x) > 300 || Math.abs(z) > 300 || Math.abs(y) > 40) continue; out.push({ t, x, y, z, r }); } return out; }
+// The goblin hut kit places ordinary pieces (floor, three walls, roof, bed), so saves and co-op see nothing new.
+function hutParts(x, y, z, r) {
+  const L = [[1, 0, 0, 0], [0, 0, 1.5, 0], [0, -1.5, 0, 1], [0, 1.5, 0, 1], [2, 0, 0, 0], [4, 0.5, 0, 0]], th = r * Math.PI / 2, c = Math.cos(th), s = Math.sin(th);
+  return L.map(([t, lx, lz, lr]) => ({ t, x: x + lx * c + lz * s, y, z: z - lx * s + lz * c, r: (lr + r) & 3 }));
+}
 
 /* ---------- player state ---------- */
 const P = { name: 'Goblin', color: 0, x: 0, y: H(0, 0), z: 0, vy: 0, yaw: 0, kx: 0, kz: 0, onGround: true, crouch: false, torchOn: false, hp: 100, food: 100, warm: 100, stam: 100, tired: false, dead: false, deadT: 0, speed: 0, vis: 1, noise: 0, sheltered: false, hidden: false,
@@ -1242,13 +1323,13 @@ $('bMenu').onclick = () => { $('menu').classList.remove('hide'); $('go').textCon
 /* ---------- building ---------- */
 function startBuild(t) { endBuild(); buildT = t; buildR = 0; ghost = makePiece(t, ghostOk); scene.add(ghost); $('buildbar').classList.remove('hide'); $('btns').classList.add('hide'); }
 function endBuild() { if (ghost) { scene.remove(ghost); ghost = null; } buildT = -1; $('buildbar').classList.add('hide'); $('btns').classList.remove('hide'); }
-function ghostPos() { const gx = Math.round((P.x + Math.sin(P.yaw) * 3.2) / 1.5) * 1.5, gz = Math.round((P.z + Math.cos(P.yaw) * 3.2) / 1.5) * 1.5; return [gx, Math.round(H(gx, gz) * 2) / 2, gz]; }
+function ghostPos() { const gx = Math.round((P.x + Math.sin(P.yaw) * (buildT === 5 ? 5.5 : 3.2)) / 1.5) * 1.5, gz = Math.round((P.z + Math.cos(P.yaw) * (buildT === 5 ? 5.5 : 3.2)) / 1.5) * 1.5; return [gx, Math.round(H(gx, gz) * 2) / 2, gz]; }
 function placePiece() {
   if (buildT < 0) return; const c = PIECES[buildT].cost;
   if (!canAfford(c)) { toast('Not enough: needs ' + costText(c)); return; }
-  if (myPieces.length >= 110) { toast('Your camp is as big as it can get.'); return; }
+  if (myPieces.length + (buildT === 5 ? 6 : 1) > 110) { toast('Your camp is as big as it can get.'); return; }
   const [x, y, z] = ghostPos(); if (myPieces.some(p => p.t === buildT && p.x === x && p.z === z && p.r === buildR)) return;
-  pay(c); myPieces.push(placePieceObj({ t: buildT, x, y, z, r: buildR })); reindexPieces(); bDirty = true; sfx.craft(); saveLocal();
+  pay(c); for (const q of buildT === 5 ? hutParts(x, y, z, buildR) : [{ t: buildT, x, y, z, r: buildR }]) myPieces.push(placePieceObj(q)); reindexPieces(); bDirty = true; sfx.craft(); saveLocal();
 }
 function removeNearest() {
   let best = null, bd = 4.5; for (const p of myPieces) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
@@ -1280,7 +1361,7 @@ const pUp = e => {
 };
 canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp);
 canvas.addEventListener('wheel', e => { cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * 0.6, 2.5, 11); }, { passive: true });
-function jump() { if (P.onGround && !P.dead) { P.vy = 7.5; P.onGround = false; P.crouch = false; } }
+function jump() { if (P.climb) { climbLetGo(true); return; } if (P.onGround && !P.dead) { P.vy = 7.5; P.onGround = false; P.crouch = false; } }
 function toggleSneak() { P.crouch = !P.crouch; }
 function toggleTorch() { if (!P.tools.torch) { toast('Craft a torch first: 2 twigs and 1 resin.'); return; } P.torchOn = !P.torchOn; sfx.tok(); }
 const bind = (id, fn) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); fn(); }); };
@@ -1296,6 +1377,7 @@ function use() {
   if (P.dead || !started) return;
   if (nearEmber) { const i = embers.indexOf(nearEmber); if (!P.embers.includes(i)) P.embers.push(i); applyEmbers(); sfx.craft(); toast(`Ember seed found (${embers.filter(e => e.got).length}/${EMBERS})`); saveLocal(); return; }
   if (nearRes) { const r = nearRes; r.alive = false; r.at = clock + 130; resMesh[r.type].setMatrixAt(r.i, ZERO); resMesh[r.type].instanceMatrix.needsUpdate = true; P.inv[r.type]++; sfx.pick(); nearRes = null; return; }
+  if (landsUse()) return;
   if (P.food < 90 && P.inv.shroom > 0) eat('shroom'); else if (P.food < 90 && P.inv.berry > 0) eat('berry');
 }
 function applyEmbers() {
@@ -1359,11 +1441,11 @@ function netTick(dt) {
   for (const r of remotes.values()) {
     const ox = r.x, oz = r.z, k = 1 - Math.exp(-dt * 10); r.x = lerp(r.x, r.tx, k); r.y = lerp(r.y, r.ty, k); r.z = lerp(r.z, r.tz, k); r.yaw = lerpAngle(r.yaw, r.tyaw, k);
     r.speed = lerp(r.speed, Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, 0.001), 0.2);
-    r.g.position.set(r.x, r.y + hum(r.x, r.z), r.z); r.g.rotation.y = r.yaw; r.g.visible = !(r.f & 8); animGnome(r.g, r.speed, clock, !!(r.f & 1), !!(r.f & 2));
+    r.g.position.set(r.x, r.y + hum(r.x, r.z), r.z); r.g.rotation.y = r.yaw; r.g.visible = !(r.f & 8); animGnome(r.g, r.speed, clock, !!(r.f & 1), !!(r.f & 2)); if (r.f & 32) climbPose(r.g, clock, r.speed);
   }
   netT -= dt; if (netT > 0 || !started) return; netT = 0.1;
   const r1 = v => Math.round(v * 10) / 10, host = amHost();
-  const patch = { n: P.name, c: P.color, p: [r1(P.x), r1(P.y), r1(P.z), Math.round(P.yaw * 100) / 100], f: (P.crouch ? 1 : 0) | (P.torchOn ? 2 : 0) | (P.dead ? 8 : 0) | (P.tools.cloak ? 16 : 0), v: Math.round(P.vis * 100) / 100, z: P.noise | 0, e: P.embers.slice() };
+  const patch = { n: P.name, c: P.color, p: [r1(P.x), r1(P.y), r1(P.z), Math.round(P.yaw * 100) / 100], f: (P.crouch ? 1 : 0) | (P.torchOn ? 2 : 0) | (P.dead ? 8 : 0) | (P.tools.cloak ? 16 : 0) | (P.climb ? 32 : 0) | (P.grace > 0 ? 64 : 0), v: Math.round(P.vis * 100) / 100, z: P.noise | 0, e: P.embers.slice() };
   if (bDirty) { patch.b = encPieces(myPieces); bDirty = false; }
   if (nzVal) { patch.nz = nzVal; nzVal = null; }
   if (host) { const tr = []; for (const T of trolls) tr.push(Math.round(T.x * 10), Math.round(T.z * 10), Math.round(T.yaw * 100), T.state, Math.round(T.aware * 10)); patch.tr = tr; patch.dt = Math.round(dayPhase * 1000) / 1000; patch.dn = dayNum; wasHost = true; }
@@ -1585,46 +1667,49 @@ function partyInit() {
 
 /* ---------- trolls ---------- */
 function trollGrowl(T) { const d = Math.hypot(T.x - P.x, T.z - P.z); sfx.growl(clamp(1 - d / 110, 0, 1)); }
-function sensePlayers() { const a = [{ id: 'me', x: P.x, z: P.z, vis: P.vis, noise: P.noise, dead: P.dead || !started }]; for (const [k, r] of remotes) a.push({ id: k, x: r.tx, z: r.tz, vis: r.vis, noise: r.noise, dead: !!(r.f & 8) }); return a; }
+function sensePlayers() { const a = [{ id: 'me', x: P.x, z: P.z, vis: P.vis, noise: P.noise, dead: P.dead || !started || P.grace > 0 }]; for (const [k, r] of remotes) a.push({ id: k, x: r.tx, z: r.tz, vis: r.vis, noise: r.noise, dead: !!(r.f & 72) }); return a; }
 function senses(T, pl, night) {
-  const dx = pl.x - T.x, dz = pl.z - T.z, d = Math.hypot(dx, dz), sight = (night ? 72 : 52) * pl.vis; let seen = false;
-  if (d < sight) { const dot = (dx * Math.sin(T.yaw) + dz * Math.cos(T.yaw)) / (d || 1); if ((dot > 0.15 || d < 9 * pl.vis + 3) && !losBlocked(T.x, T.z, pl.x, pl.z)) seen = true; }
-  const heard = d < pl.noise; return { d, seen, heard, score: seen ? 1.7 * (1 - d / sight) + 0.3 : heard ? 0.55 : 0 };
+  const dx = pl.x - T.x, dz = pl.z - T.z, d = Math.hypot(dx, dz), sight = (night ? 50 : 30) * pl.vis; let seen = false;
+  if (d < sight) { const dot = (dx * Math.sin(T.yaw) + dz * Math.cos(T.yaw)) / (d || 1); if ((dot > 0.4 || d < 6 * pl.vis + 2) && !losBlocked(T.x, T.z, pl.x, pl.z)) seen = true; }
+  const heard = d < pl.noise * 0.7; return { d, seen, heard, score: seen ? 1.7 * (1 - d / sight) + 0.3 : heard ? 0.55 : 0 };
 }
 function trollMove(T, tx, tz, speed, dt) {
   const dx = tx - T.x, dz = tz - T.z, d = Math.hypot(dx, dz); if (d < 2) return 'there';
   let vx = dx / d, vz = dz / d;
   for (const t of trees) { const ox = T.x - t.x, oz = T.z - t.z, od = Math.hypot(ox, oz) || 1, min = t.cr + 5; if (od < min + 8) { const push = (min + 8 - od) / 8 * 1.6; vx += ox / od * push - oz / od * push * 0.6; vz += oz / od * push + ox / od * push * 0.6; } }
   const l = Math.hypot(vx, vz) || 1; vx /= l; vz /= l; const nx = T.x + vx * speed * dt, nz = T.z + vz * speed * dt;
+  { const sn = Math.abs(rivS(nx, nz)); if (sn < RIV_W + 3 && sn < Math.abs(rivS(T.x, T.z))) return 'fire'; }   // trolls will not cross running water
   for (const f of fires) { const dn = Math.hypot(nx - f.x, nz - f.z); if (dn < 11 && dn < Math.hypot(T.x - f.x, T.z - f.z)) return 'fire'; }
+  for (const f of WARD_ONLY) { const dn = Math.hypot(nx - f.x, nz - f.z); if (dn < f.r && dn < Math.hypot(T.x - f.x, T.z - f.z)) return 'fire'; }
   T.x = nx; T.z = nz; for (const t of trees) { const ox = T.x - t.x, oz = T.z - t.z, od = Math.hypot(ox, oz) || 1, min = t.cr + 4; if (od < min) { T.x = t.x + ox / od * min; T.z = t.z + oz / od * min; } }
   T.yaw = lerpAngle(T.yaw, Math.atan2(vx, vz), dt * 3); return 'moving';
 }
-function newWaypoint(T) { for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 150, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, 8) && !fires.some(f => Math.hypot(f.x - x, f.z - z) < 16)) { T.tx = x; T.tz = z; break; } } T.timer = 45; }
+function newWaypoint(T) { for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 150, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, 8) && !fires.some(f => Math.hypot(f.x - x, f.z - z) < 16) && !WARD_ONLY.some(f => Math.hypot(f.x - x, f.z - z) < f.r + 4) && Math.sign(rivS(x, z)) === Math.sign(rivS(T.x, T.z)) && !inRiver(x, z, 6)) { T.tx = x; T.tz = z; break; } } T.timer = 45; }
 function trollAI(T, dt, players, night) {
   let best = null, bs = 0; for (const pl of players) { if (pl.dead) continue; const s = senses(T, pl, night); if (s.score > bs) { bs = s.score; best = pl; } }
-  T.timer -= dt; const face = (x, z) => { T.yaw = lerpAngle(T.yaw, Math.atan2(x - T.x, z - T.z), dt * 2.5); };
+  T.timer -= dt; if (T.rest > 0) T.rest -= dt; if (T.state !== CHASE && T.state !== SWING) { T.chaseT = 0; T.swings = 0; } const face = (x, z) => { T.yaw = lerpAngle(T.yaw, Math.atan2(x - T.x, z - T.z), dt * 2.5); };
   if (T.state === WANDER) {
-    if (best) { T.aware += dt * bs * 0.9; T.focus = [best.x, best.z]; if (T.aware > 0.35) { T.state = ALERT; T.timer = 3; } } else T.aware = Math.max(0, T.aware - dt * 0.2);
+    if (best && !(T.rest > 0)) { T.aware += dt * bs * 0.55; T.focus = [best.x, best.z]; if (T.aware > 0.35) { T.state = ALERT; T.timer = 3; } } else T.aware = Math.max(0, T.aware - dt * 0.35);
     if (T.state === WANDER) { const r = trollMove(T, T.tx, T.tz, night ? 5.5 : 4, dt); if (r !== 'moving' || T.timer <= 0) newWaypoint(T); }
   } else if (T.state === ALERT) {
     face(T.focus[0], T.focus[1]);
-    if (best) { T.aware += dt * bs * 0.9; T.focus = [best.x, best.z]; T.timer = 3; } else T.aware -= dt * 0.22;
+    if (best) { T.aware += dt * bs * 0.55; T.focus = [best.x, best.z]; T.timer = 3; } else T.aware -= dt * 0.4;
     if (T.aware >= 1 && best) { T.state = CHASE; T.target = best.id; T.lost = 0; T.fear = 0; T.lk = [best.x, best.z]; trollGrowl(T); }
     else if (T.timer <= 0 || T.aware < 0.1) { T.state = SEARCH; T.tx = T.focus[0]; T.tz = T.focus[1]; T.timer = 9; T.aware = Math.max(T.aware, 0.3); }
   } else if (T.state === CHASE) {
     const pl = players.find(p => p.id === T.target && !p.dead);
     if (!pl) { T.state = SEARCH; T.tx = T.lk[0]; T.tz = T.lk[1]; T.timer = 8; }
     else {
+      T.chaseT = (T.chaseT || 0) + dt; if (T.chaseT > 22) { T.state = WANDER; T.aware = 0; T.rest = 35; newWaypoint(T); return; }   // trolls tire of a long chase
       const s = senses(T, pl, night), vis = s.seen || s.heard || s.d < 5; if (vis) { T.lk = [pl.x, pl.z]; T.lost = 0; } else T.lost += dt;
       T.aware = 1;
-      if (T.lost > 3.5) { T.state = SEARCH; T.tx = T.lk[0]; T.tz = T.lk[1]; T.timer = 10; T.aware = 0.6; }
+      if (T.lost > 2.4) { T.state = SEARCH; T.tx = T.lk[0]; T.tz = T.lk[1]; T.timer = 10; T.aware = 0.6; }
       else if (vis && s.d < 10) { T.state = SWING; T.swingT = 0; T.hitDone = false; }
-      else { const r = trollMove(T, T.lk[0], T.lk[1], night ? 13 : 11.5, dt); if (r === 'fire') { face(T.lk[0], T.lk[1]); T.fear += dt; if (T.fear > 7) { T.state = WANDER; T.aware = 0; newWaypoint(T); } } }
+      else { const r = trollMove(T, T.lk[0], T.lk[1], night ? 9.5 : 8, dt); if (r === 'fire') { face(T.lk[0], T.lk[1]); T.fear += dt; if (T.fear > 7) { T.state = WANDER; T.aware = 0; newWaypoint(T); } } }
     }
-  } else if (T.state === SWING) { if (T.swingT < 0.45) T.yaw = lerpAngle(T.yaw, Math.atan2(T.lk[0] - T.x, T.lk[1] - T.z), dt * 7); if (T.swingT > 1.5) T.state = CHASE; }
+  } else if (T.state === SWING) { if (T.swingT < 0.45) T.yaw = lerpAngle(T.yaw, Math.atan2(T.lk[0] - T.x, T.lk[1] - T.z), dt * 7); if (T.swingT > 3.2) { T.swings = (T.swings || 0) + 1; if (T.swings >= 2) { T.state = WANDER; T.aware = 0; T.rest = 30; newWaypoint(T); } else { T.state = CHASE; T.lost = 1; } } }   // a troll catches its breath after a swing, and gives up after two
   else if (T.state === SEARCH) {
-    if (best) { T.aware += dt * bs * 1.1; T.focus = [best.x, best.z]; if (T.aware >= 1) { T.state = CHASE; T.target = best.id; T.lost = 0; T.fear = 0; T.lk = [best.x, best.z]; trollGrowl(T); } } else T.aware = Math.max(0.2, T.aware - dt * 0.05);
+    if (best) { T.aware += dt * bs * 0.7; T.focus = [best.x, best.z]; if (T.aware >= 1) { T.state = CHASE; T.target = best.id; T.lost = 0; T.fear = 0; T.lk = [best.x, best.z]; trollGrowl(T); } } else T.aware = Math.max(0.2, T.aware - dt * 0.05);
     if (T.state === SEARCH) { if (trollMove(T, T.tx, T.tz, 6.5, dt) !== 'moving') T.yaw += dt * 0.7; if (T.timer <= 0) { T.state = WANDER; T.aware = 0.15; newWaypoint(T); } }
   }
 }
@@ -1639,7 +1724,7 @@ function updateTrolls(dt) {
     let armR = sw * 0.35 * m, lean = 0;
     if (T.state === SWING) {
       T.swingT += dt; const s = T.swingT; armR = s < 0.55 ? lerp(0, -2.7, s / 0.55) : lerp(-2.7, -1.0, clamp((s - 0.55) / 0.12, 0, 1)); lean = s < 0.55 ? -0.15 * s / 0.55 : lerp(-0.15, 0.8, clamp((s - 0.55) / 0.12, 0, 1)); if (s > 1.1) { const b = clamp((s - 1.1) / 0.4, 0, 1); armR = lerp(-1.0, 0, b); lean = lerp(0.8, 0, b); }
-      if (!T.hitDone && s >= 0.67) { T.hitDone = true; const hx = T.x + Math.sin(T.yaw) * 8, hz = T.z + Math.cos(T.yaw) * 8, dP = Math.hypot(P.x - T.x, P.z - T.z); sfx.thud(clamp(1.3 - dP / 70, 0, 1)); cam.shake = Math.max(cam.shake, clamp(1 - dP / 60, 0, 1) * 0.6); if (!P.dead && started && Math.hypot(P.x - hx, P.z - hz) < 6.5 && P.y < H(P.x, P.z) + 5) hurt(42, P.x - T.x, P.z - T.z, 'A troll crushed you.'); }
+      if (!T.hitDone && s >= 0.67) { T.hitDone = true; const hx = T.x + Math.sin(T.yaw) * 8, hz = T.z + Math.cos(T.yaw) * 8, dP = Math.hypot(P.x - T.x, P.z - T.z); sfx.thud(clamp(1.3 - dP / 70, 0, 1)); cam.shake = Math.max(cam.shake, clamp(1 - dP / 60, 0, 1) * 0.6); if (!P.dead && started && Math.hypot(P.x - hx, P.z - hz) < 5.5 && P.y < H(P.x, P.z) + 5) hurt(24, P.x - T.x, P.z - T.z, 'A troll crushed you.'); }
     }
     u.armR.rotation.x = armR; u.body.rotation.x = lean; u.body.position.y = 10 + Math.abs(Math.cos(T.phase)) * 0.5 * m; u.body.rotation.z = sw * 0.04 * m;
     u.head.rotation.y = T.state === ALERT || T.state === SEARCH ? Math.sin(clock * 0.9 + T.phase) * 0.5 : 0;
@@ -1654,30 +1739,34 @@ function hurt(dmg, kx, kz, why) {
   P.hp -= dmg; sfx.hurt(); const l = Math.hypot(kx, kz) || 1; P.kx = kx / l * 16; P.kz = kz / l * 16; P.vy = 6; P.onGround = false; cam.shake = Math.max(cam.shake, 0.5);
   if (P.hp <= 0) die(why);
 }
-function die(why) { if (P.dead) return; P.dead = true; P.deadT = 3.5; P.hp = 0; endBuild(); $('craft').classList.add('hide'); const f = $('fade'); f.textContent = why + ' You wake at camp with half your pack.'; f.style.opacity = 0.92; }
+function die(why) { if (P.dead) return; P.dead = true; P.climb = null; P.deadT = 3.5; P.hp = 0; endBuild(); $('craft').classList.add('hide'); const f = $('fade'); f.textContent = why + ' You wake at camp with half your pack.'; f.style.opacity = 0.92; }
 function respawn() {
   const bed = myPieces.find(p => p.t === 4); P.x = bed ? bed.x + 1.6 : 0; P.z = bed ? bed.z : 0; P.y = H(P.x, P.z); P.vy = 0; P.kx = P.kz = 0;
-  P.hp = 60; P.food = Math.max(P.food, 55); P.warm = 80; P.stam = 100; P.dead = false; for (const k in P.inv) P.inv[k] = Math.floor(P.inv[k] / 2); $('fade').style.opacity = 0;
+  P.hp = 60; P.food = Math.max(P.food, 55); P.warm = 80; P.stam = 100; P.dead = false; P.grace = 25; P.climb = null; P.swim = false; for (const k in P.inv) P.inv[k] = Math.floor(P.inv[k] / 2); $('fade').style.opacity = 0;
 }
 function updatePlayer(dt) {
   if (P.dead) { P.deadT -= dt; P.speed = 0; P.noise = 0; if (P.deadT <= 0) respawn(); me.visible = false; return; }
   me.visible = true;
+  let wantSprint = false;
+  if (P.climb) climbTick(dt); else {
   const ix = joy.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iz = joy.y + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), mag = Math.min(1, Math.hypot(ix, iz));
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let mx = (-fz) * ix + fx * (-iz), mz = fx * ix + fz * (-iz); const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
-  const wantSprint = (keys.shift || (joy.id !== null && mag > 0.93)) && !P.crouch && mag > 0.5 && !P.tired;
-  let sp = mag * (P.crouch ? 2.6 : wantSprint ? 10 : 5.5);
-  if (wantSprint) { P.stam -= 22 * dt; if (P.stam <= 0) { P.stam = 0; P.tired = true; } } else { P.stam = Math.min(100, P.stam + 14 * dt); if (P.stam > 25) P.tired = false; }
+  wantSprint = (keys.shift || (joy.id !== null && mag > 0.93)) && !P.crouch && mag > 0.5 && !P.tired;
+  let sp = mag * (P.crouch ? 2.6 : wantSprint ? 10 : 5.5) * wadeK();
+  if (wantSprint) { P.stam -= 16 * dt; if (P.stam <= 0) { P.stam = 0; P.tired = true; } } else { P.stam = Math.min(100, P.stam + 14 * dt); if (P.stam > 25) P.tired = false; }
   let nx = P.x + (mx * sp + P.kx) * dt, nz = P.z + (mz * sp + P.kz) * dt; P.kx *= Math.exp(-dt * 4); P.kz *= Math.exp(-dt * 4);
   for (const o of obstacles) { const dx = nx - o.x, dz = nz - o.z, min = o.r + 0.35, d2 = dx * dx + dz * dz; if (d2 < min * min) { const d = Math.sqrt(d2) || 0.01; nx = o.x + dx / d * min; nz = o.z + dz / d * min; } }
   for (const w of walls) { const along = w.r & 1, lx = along ? nz - w.z : nx - w.x, lz = along ? nx - w.x : nz - w.z; if (Math.abs(lx) < 1.6 && Math.abs(lz) < 0.45) { const s = (lz >= 0 ? 1 : -1) * 0.45; if (along) nx = w.x + s; else nz = w.z + s; } }
   const dr = Math.hypot(nx, nz); if (dr > WORLD_R) { nx *= WORLD_R / dr; nz *= WORLD_R / dr; }
   P.speed = Math.hypot(nx - P.x, nz - P.z) / Math.max(dt, 0.001); P.x = nx; P.z = nz;
-  P.vy -= 22 * dt; P.y += P.vy * dt; const gy = H(P.x, P.z); if (P.y <= gy) { P.y = gy; P.vy = 0; P.onGround = true; }
+  P.vy -= 22 * dt; P.y += P.vy * dt; const gy = groundAt(P.x, P.z, P.y); if (P.y <= gy) { landed(P.vy); P.y = gy; P.vy = 0; P.onGround = true; } swimTick(dt);
   if (mag > 0.1) P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), dt * 12);
+  }
   // stealth
   const night = isNight(), cov = inCover(P.x, P.z); P.sheltered = roofs.some(r => Math.abs(r.x - P.x) < 1.6 && Math.abs(r.z - P.z) < 1.6);
   let vis = P.sheltered ? 0.1 : cov ? (P.crouch ? 0.07 : 0.65) : P.crouch ? 0.55 : 1; if (P.tools.cloak) vis *= 0.72; if (P.torchOn && night) vis = Math.max(vis, 0.3) * 1.5;
   P.vis = vis; P.hidden = vis < 0.15; P.noise = P.speed > 8 ? 36 : P.speed > 3.2 ? 10 : 0;
+  if (P.climb && P.climb.h > 9) { P.vis = 0.04; P.hidden = true; P.noise = 0; } else if (P.swim) P.noise = Math.min(P.noise, 10);
   // survival
   const nearFire = fires.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 9);
   P.food = Math.max(0, P.food - dt * (wantSprint ? 0.5 : 0.25));
@@ -1685,7 +1774,7 @@ function updatePlayer(dt) {
   P.warm = clamp(P.warm + dw * dt, 0, 100);
   if (P.food <= 0) P.hp -= 1.5 * dt; if (P.warm <= 0) P.hp -= 2 * dt; if (P.food > 45 && P.warm > 30) P.hp = Math.min(100, P.hp + dt);
   if (P.hp <= 0) die(P.warm <= 0 ? 'The cold took you.' : 'You starved.');
-  me.position.set(P.x, P.y + hum(P.x, P.z), P.z); me.rotation.y = P.yaw; animGnome(me, P.speed, clock, P.crouch, P.torchOn);
+  me.position.set(P.x, P.y + hum(P.x, P.z), P.z); me.rotation.y = P.yaw; animGnome(me, P.speed, clock, P.crouch, P.torchOn); if (P.climb) climbPose(me, clock, P.speed);
 }
 
 /* ---------- world over time ---------- */
@@ -1721,24 +1810,28 @@ function updateHud(dt) {
   $('vig').style.boxShadow = `inset 0 0 120px 40px rgba(160,20,10,${hunted ? 0.45 : P.hp < 30 ? 0.3 : 0})`;
   $('bSneak').classList.toggle('on', P.crouch); $('bTorch').classList.toggle('on', P.torchOn); $('bTorch').style.opacity = P.tools.torch ? 1 : 0.45; $('bThrow').style.opacity = P.tools.sling && P.inv.pebble ? 1 : 0.45;
   const key = TOUCH ? '' : ' [E]';
-  $('prompt').textContent = buildT >= 0 ? `${PIECES[buildT].n}: ${costText(PIECES[buildT].cost)}` : nearEmber ? 'Take the ember seed' + key : nearRes ? 'Gather ' + RT[nearRes.type].n.toLowerCase() + key : '';
-  $('bUse').textContent = nearEmber ? 'Take ember' : nearRes ? 'Gather ' + RT[nearRes.type].n : 'Use';
+  $('prompt').textContent = buildT >= 0 ? `${PIECES[buildT].n}: ${costText(PIECES[buildT].cost)}` : nearEmber ? 'Take the ember seed' + key : nearRes ? 'Gather ' + RT[nearRes.type].n.toLowerCase() + key : landsPrompt(key);
+  $('bUse').textContent = nearEmber ? 'Take ember' : nearRes ? 'Gather ' + RT[nearRes.type].n : landsUseLabel();
   $('bPlace').disabled = buildT >= 0 && !canAfford(PIECES[buildT].cost);
   const got = embers.filter(e => e.got).length; let h;
   if (P.dead) h = '';
-  else if (hunted) h = 'A troll is hunting you. Get behind a trunk to break its sight, then sneak into tall grass. Or reach a fire.';
+  else if (P.climb) h = P.climb.h > 9 ? 'High in the tree the trolls cannot see you. ' + (TOUCH ? 'Jump' : 'Space') + ' lets go.' : 'Climb higher to hide from trolls and to see far.';
+  else if (P.swim) h = 'Swimming. Trolls will not follow you into running water.';
+  else if (hunted) h = 'A troll is hunting you. Break its sight behind a trunk, climb a great tree, cross the river (trolls will not), or reach a fire.';
   else if (night && P.warm < 35 && !P.torchOn) h = 'You are freezing. Light a torch or get to a campfire.';
   else if (P.food < 30) h = 'You are starving. Tap Mushroom or Berry in your pack to eat.';
   else if (!P.tools.torch) h = canAfford({ twig: 2, resin: 1 }) ? 'Open Craft and make a torch before dark.' : 'Gather 2 twigs and 1 resin (amber drops on tree roots) for a torch.';
-  else if (!fires.length) h = canAfford(PIECES[3].cost) ? 'Open Craft and build a campfire. Trolls will not come near it.' : 'Gather 3 twigs, 3 pebbles and 1 resin for a campfire.';
+  else if (!myPieces.some(p => p.t === 3)) h = canAfford(PIECES[3].cost) ? 'Open Craft and build a campfire. Trolls will not come near it.' : 'Gather 2 twigs, 2 pebbles and 1 resin for a campfire.';
   else if (nearD < 60 && !P.hidden) h = 'A troll is close. Sneak, and stay in grass or ferns.';
+  else if (!myPieces.some(p => p.t === 2)) h = 'Open Craft and build a Goblin hut. Under its roof the trolls cannot see you.';
+  else if (!LAND_ST.found.size && !LAND_ST.seen.size) h = 'Climb a great tree (Use by its trunk) to spot the old places of the wood.';
   else if (got < EMBERS) h = `Find the ember seeds: orange lights deep in the woods (${got}/${EMBERS}).`;
   else h = 'Keep your camp alive.';
   $('hint').textContent = h;
 }
 
 /* ---------- save ---------- */
-const snapshot = () => ({ v: 1, started, name: P.name, color: P.color, inv: P.inv, tools: P.tools, nights: P.nights, embers: P.embers, pieces: encPieces(myPieces), pos: [P.x, P.z], hp: P.hp, food: P.food, warm: P.warm, day: dayPhase, dn: dayNum, torchOn: P.torchOn });
+const snapshot = () => ({ v: 1, started, name: P.name, color: P.color, inv: P.inv, tools: P.tools, nights: P.nights, embers: P.embers, pieces: encPieces(myPieces), pos: [P.x, P.z], hp: P.hp, food: P.food, warm: P.warm, day: dayPhase, dn: dayNum, torchOn: P.torchOn, lands: landsSave() });
 function saveLocal() { try { localStorage.setItem('gloamwood-save-v1', JSON.stringify(snapshot())); } catch { } }
 function restore(d, full) {
   if (!d || d.v !== 1) return; P.name = String(d.name || 'Goblin').slice(0, 12); P.color = clamp(d.color | 0, 0, HATS.length - 1);
@@ -1746,14 +1839,15 @@ function restore(d, full) {
   P.nights = d.nights | 0; P.embers = Array.isArray(d.embers) ? d.embers.map(v => v | 0).filter(v => v >= 0 && v < EMBERS) : [];
   for (const p of myPieces) pieceRoot.remove(p.obj); myPieces = decPieces(d.pieces).map(placePieceObj); reindexPieces(); bDirty = true; applyEmbers();
   if (full) { if (Array.isArray(d.pos)) { P.x = num(d.pos[0]); P.z = num(d.pos[1]); P.y = H(P.x, P.z); } P.hp = clamp(num(d.hp, 100), 1, 100); P.food = clamp(num(d.food, 100), 0, 100); P.warm = clamp(num(d.warm, 100), 0, 100); dayPhase = clamp(num(d.day, 0.12), 0, 0.999); dayNum = Math.max(1, d.dn | 0); P.torchOn = !!d.torchOn && P.tools.torch; }
+  landsLoad(d.lands);
 }
 
 /* ---------- look of the world over the day: sun path, fog, sky, light colours, shadow that follows you ---------- */
 const WV = {
-  fogDay: new THREE.Color(0x4f5d42), fogDusk: new THREE.Color(0x70482f), fogNight: new THREE.Color(0x06090e),
-  topDay: new THREE.Color(0x7d9088), topDusk: new THREE.Color(0x4a3a48), topNight: new THREE.Color(0x03060c),
+  fogDay: new THREE.Color(0x3c4842), fogDusk: new THREE.Color(0x5c3226), fogNight: new THREE.Color(0x05070c),
+  topDay: new THREE.Color(0x5f6e70), topDusk: new THREE.Color(0x43303f), topNight: new THREE.Color(0x03060c),
   scDay: new THREE.Color(0xffc27a), scDusk: new THREE.Color(0xff7a3a), scNight: new THREE.Color(0x5a78b0),
-  sunDay: new THREE.Color(0xffe2b8), sunDusk: new THREE.Color(0xff9a52), sunNight: new THREE.Color(0x8aa6e8),
+  sunDay: new THREE.Color(0xf2d8b4), sunDusk: new THREE.Color(0xff9a52), sunNight: new THREE.Color(0x8aa6e8),
   hSkyDay: new THREE.Color(0xa8b8a0), hSkyNight: new THREE.Color(0x2a3a56), hGrDay: new THREE.Color(0x4a3a24), hGrNight: new THREE.Color(0x0c0e12),
   shaft: new THREE.Color(0xffd49a), moteDay: new THREE.Color(0xffe8c0), moteNight: new THREE.Color(0x9fb8ff),
   sunD: new THREE.Vector3(), moonD: new THREE.Vector3(0.45, 0.72, -0.53).normalize(), c: new THREE.Color(), up: new THREE.Vector3(0, 1, 0), r: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3()
@@ -1765,11 +1859,11 @@ function worldVisuals() {
   V.sunD.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
   const sd = U.sunDir.value.copy(V.sunD).lerp(V.moonD, n).normalize();
   scene.fog.color.copy(V.fogDay).lerp(V.fogNight, n).lerp(V.fogDusk, dk * 0.55); scene.background.copy(scene.fog.color);
-  scene.fog.density = lerp(0.0062, 0.0085, n); U.hfog.value = lerp(0.011, 0.016, n);
+  scene.fog.density = lerp(0.0074, 0.009, n); U.hfog.value = lerp(0.014, 0.018, n);
   U.scatter.value.copy(V.scDay).multiplyScalar(0.3).lerp(V.c.copy(V.scDusk).multiplyScalar(0.6), dk).lerp(V.c.copy(V.scNight).multiplyScalar(0.05), n);
   skyMat.uniforms.uHor.value.copy(scene.fog.color); skyMat.uniforms.uTop.value.copy(V.topDay).lerp(V.topNight, n).lerp(V.topDusk, dk * 0.5); skyMat.uniforms.uDay.value = 1 - n;
-  hemi.color.copy(V.hSkyDay).lerp(V.hSkyNight, n); hemi.groundColor.copy(V.hGrDay).lerp(V.hGrNight, n); hemi.intensity = lerp(3.2, 1.0, n);
-  sun.color.copy(V.sunDay).lerp(V.sunDusk, dk).lerp(V.sunNight, n); sun.intensity = lerp(lerp(3.4, 2.6, dk), 0.55, n);
+  hemi.color.copy(V.hSkyDay).lerp(V.hSkyNight, n); hemi.groundColor.copy(V.hGrDay).lerp(V.hGrNight, n); hemi.intensity = lerp(2.7, 1.0, n);
+  sun.color.copy(V.sunDay).lerp(V.sunDusk, dk).lerp(V.sunNight, n); sun.intensity = lerp(lerp(3.0, 2.4, dk), 0.6, n);
   const tx = P.x - Math.sin(cam.yaw) * 10, tz = P.z - Math.cos(cam.yaw) * 10;
   V.t.set(tx, P.y, tz);
   if (sun.castShadow) {   // snap to whole shadow texels in light space so edges do not crawl as you walk
@@ -1795,7 +1889,10 @@ function updateCamera(dt) {
   const tx = P.x, ty = P.y + hum(P.x, P.z) + (P.crouch ? 1.05 : 1.45), tz = P.z; let d = cam.dist * (P.crouch ? 0.85 : 1);
   const cp = Math.cos(cam.pitch), ox = Math.sin(cam.yaw) * cp, oy = Math.sin(cam.pitch), oz = Math.cos(cam.yaw) * cp, sh = 0.55 * clamp(d / 4.6, 0.45, 1.2);
   const bx = tx + Math.cos(cam.yaw) * sh, bz = tz - Math.sin(cam.yaw) * sh;
-  for (; d > 0.9; d -= 0.3) if (!inTree(bx + ox * d, bz + oz * d, 0.5)) break;
+  // on a trunk the camera keeps clear of that trunk at the climber's height, and pulls back further the higher you are
+  if (P.climb) d *= 1 + clamp(P.climb.h / 30, 0, 0.8);
+  const blocked = P.climb ? (x, z) => Math.hypot(x - P.climb.o.x, z - P.climb.o.z) < P.climb.o.rad(ty - P.climb.o.base) + 0.5 : (x, z) => inTree(x, z, 0.5);
+  for (; d > 0.9; d -= 0.3) if (!blocked(bx + ox * d, bz + oz * d)) break;
   const cx = bx + ox * d, cz = bz + oz * d, cy = Math.max(ty + oy * d, GY(cx, cz) + 0.3);
   cam.shake = Math.max(0, cam.shake - dt * 1.4); const s2 = cam.shake * cam.shake;
   camera.position.set(cx + (Math.random() - 0.5) * s2, cy + (Math.random() - 0.5) * s2, cz + (Math.random() - 0.5) * s2);
@@ -1809,9 +1906,9 @@ const GRADE = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
   float hh( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   void main() { vec3 c = texture2D( tDiffuse, vUv ).rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-    c += mix( vec3( -0.012, 0.01, 0.02 ), vec3( 0.035, 0.012, -0.022 ), smoothstep( 0.12, 0.7, l ) );
-    c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 ); l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.08 );
-    vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y; c *= mix( 0.6, 1.0, smoothstep( 0.95, 0.22, length( q ) ) );
+    c += mix( vec3( -0.02, 0.004, 0.03 ), vec3( 0.03, 0.008, -0.022 ), smoothstep( 0.12, 0.7, l ) );
+    c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 ); l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 0.88 );
+    vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y; c *= mix( 0.45, 1.0, smoothstep( 0.92, 0.2, length( q ) ) );
     c += ( hh( floor( vUv * uRes ) + fract( uTime * 7.13 ) * 113.0 ) - 0.5 ) * 0.04;
     gl_FragColor = vec4( max( c, 0.0 ), 1.0 ); }`
 };
@@ -1852,15 +1949,334 @@ function perfTick(raw) {
   if (next) { applyTier(next); pfWarm = 3; toast(`Graphics set to ${TIERS[next].name} to keep the game smooth.`); }
 }
 applyTier(tier);
+/* ---------- lands: the river's water, the old places of the wood, climbing, the compass ----------
+   Everything here is built the same for every player (fixed positions, no random numbers), so co-op and saves
+   agree. Places are sited in siteLands() right after the giant trees, so later scattering keeps clear of them. */
+const LAND_ST = { found: new Set(), seen: new Set(), cache: {} };
+const STONE_O = { tri: { map: ROCK, scale: 0.45, space: 'world', bump: 1.8, gain: 1.7 }, moss: { space: 'world', lo: 0.42, hi: 0.74, amt: 0.9, scale: 0.6 } };
+const stoneMat = (color = 0xa59c90, side = THREE.FrontSide) => enh(std({ color, roughness: 0.95, side }), STONE_O);
+const stoneM = stoneMat();
+const boneM = enh(std({ color: 0xd9cdb2, roughness: 0.72 }), { tri: { map: ROCK, scale: 0.9, space: 'world', bump: 0.7, gain: 1.35 }, moss: { space: 'world', lo: 0.6, hi: 0.85, amt: 0.6, scale: 0.5 } });
+const darkM = std({ color: 0x120c08, roughness: 1 });
+const winM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.2).multiplyScalar(2.2) });
+const runeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.85, 1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+const ropeM = std({ color: 0x5a4632, roughness: 1 });
+const ironM = std({ color: 0x2a2624, roughness: 0.6, metalness: 0.6 });
+const place = (o, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.set(sx, sy, sz); scene.add(o); return o; };
+const BRIDGES = [], NPCS = [], CACHES = [], WISPS = [], MIST = [];
+
+/* --- water: one ribbon along the river, with a scrolling normal map for the flow --- */
+const waterNormal = (() => {
+  const n = 128, h = noiseTile(n, 6, 3, 77), d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], l = Math.hypot(dx * 6, dy * 6, 1);
+    d[i * 4] = (-dx * 6 / l * 0.5 + 0.5) * 255; d[i * 4 + 1] = (-dy * 6 / l * 0.5 + 0.5) * 255; d[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; d[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 60); t.needsUpdate = true; return t;
+})();
+// no environment map in this scene, so the water fakes its reflection: the sky's colours, stronger at a glancing angle
+const waterMat = enh(std({ color: 0x0f1d1a, roughness: 0.12, metalness: 0.1, normalMap: waterNormal, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.9 }), {
+  key: 'water', uniforms: { uWTop: skyMat.uniforms.uTop, uWHor: skyMat.uniforms.uHor },
+  fHead: '\nuniform vec3 uWTop; uniform vec3 uWHor;',
+  emisFrag: 'float wFr = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 3.0 ); totalEmissiveRadiance += mix( uWHor, uWTop, 0.35 ) * ( 0.05 + 0.85 * wFr );'
+});
+{
+  const z0 = -330, z1 = 330, nz = 330, nx = 6, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nz; j++) {
+    const z = lerp(z0, z1, j / nz), c = rivX(z), L = Math.sqrt(1 + rivDX(z) ** 2), y = waterY(z);
+    for (let i = 0; i <= nx; i++) { const s = lerp(-RIV_W - 0.5, RIV_W + 0.5, i / nx); pos.push(c + s * L, y, z); uv.push(i / nx, j / nz); }
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }   // wound so the face points up
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, waterMat); m.receiveShadow = true; m.renderOrder = 1; scene.add(m);
+  // low mist over the water, thicker at night and at dawn
+  const mm = new THREE.SpriteMaterial({ map: glowTex, color: 0x9fb0b8, transparent: true, opacity: 0, depthWrite: false });
+  for (let k = 0; k < 34; k++) { const z = lerp(-170, 170, hash2(k, 5)), s = new THREE.Sprite(mm); s.position.set(rivX(z) + (hash2(k, 6) - 0.5) * 6, waterY(z) + 0.7, z); s.scale.set(14 + hash2(k, 7) * 10, 3.2, 1); s.userData.ph = k; scene.add(s); MIST.push(s); }
+  MIST.mat = mm;
+}
+
+/* --- builders --- */
+function hut(x, z, face, k) {
+  const y = GY(x, z), g = new THREE.Group(), r = 2.4 + hash2(k, 1) * 0.5;
+  const wall = mk(new THREE.CylinderGeometry(r, r + 0.25, 2.3, 18, 1), stoneM, 0, 1.0, 0); wall.castShadow = wall.receiveShadow = true;
+  const roof = mk(new THREE.ConeGeometry(r + 1.0, 3.1 + hash2(k, 2), 18, 1), pM.thatch, 0, 3.6, 0); roof.rotation.y = k; roof.castShadow = true;
+  // the wall leans in (r + 0.25 at the foot, r at the top), so the door and window lean with it
+  const door = mk(new THREE.PlaneGeometry(1.05, 1.6), darkM, 0, 0.85, r + 0.165); door.rotation.x = -0.108;
+  const wa = (k % 2 ? 1 : -1) * 0.38, win = mk(new THREE.PlaneGeometry(0.42, 0.36), winM, Math.sin(wa) * (r + 0.1), 1.45, Math.cos(wa) * (r + 0.1)); win.rotation.set(-0.108, wa, 0, 'YXZ');
+  const hood = mk(new THREE.BoxGeometry(1.4, 0.16, 0.5), pM.plank, 0, 1.75, r + 0.25);
+  g.add(wall, roof, door, win, hood); place(g, x, y - 0.1, z, face); obstacles.push({ x, z, r: r + 0.35 });
+}
+function brazier(x, z, light) {
+  const y = GY(x, z), g = new THREE.Group(); g.add(mk(new THREE.CylinderGeometry(0.09, 0.12, 1.6, 6), ironM, 0, 0.8, 0), mk(new THREE.CylinderGeometry(0.45, 0.22, 0.38, 10, 1, true), ironM, 0, 1.75, 0));
+  const fl = makeFlame(0.34, 0.75, 3.4); fl.position.y = 1.78; g.add(fl); place(g, x, y, z); obstacles.push({ x, z, r: 0.4 });
+  if (light) WARDS.push({ t: 3, x, y: y + 0.6, z, r: 0, obj: g, ward: true });
+}
+function npc(name, hat, x, z, yaw, lines, torch = false) {
+  const g = makeGnome(HATS[hat]); g.add(makeLabel(name)); place(g, x, GY(x, z), z, yaw);
+  NPCS.push({ g, name, x, z, yaw, base: yaw, lines, li: 0, torch, ph: NPCS.length * 1.7 });
+}
+function standingStone(x, z, face, k, h) {
+  const s = mk(rockG, stoneM); s.castShadow = s.receiveShadow = true; place(s, x, GY(x, z) + h * 0.42, z, face, 1.0 + hash2(k, 3) * 0.3, h, 0.65);
+  s.rotation.z = (hash2(k, 4) - 0.5) * 0.12; obstacles.push({ x, z, r: 1.0 });
+  // a glowing rune on the inner face
+  const cv = cnv(64, 128), c = cv.getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath();
+  for (let i = 0; i < 4; i++) { const px = 12 + hash2(k, 10 + i) * 40, py = 14 + i * 26; c.moveTo(px, py); c.lineTo(64 - px, py + 18 + hash2(k, 20 + i) * 8); c.moveTo(32, py - 6); c.lineTo(32 + (hash2(k, 30 + i) - 0.5) * 30, py + 22); }
+  c.stroke(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const m = runeM.clone(); m.map = t; const pl = mk(new THREE.PlaneGeometry(0.9, h * 0.55), m); place(pl, x - Math.sin(face) * 0.72, GY(x, z) + h * 0.5, z - Math.cos(face) * 0.72, face + Math.PI);
+  RUNES.push(m);
+}
+const RUNES = [];
+
+/* --- build the places (called once, after the rest of the world) --- */
+function buildLands() {
+  // Emberhollow: a ring of huts round a bonfire, braziers, a well, a trader's cart, and goblins
+  const V = P_('village'), vy = GY(V.x, V.z);
+  { const g = new THREE.Group(); for (let k = 0; k < 10; k++) { const s = mk(rockG, stoneM, Math.cos(k * 0.63) * 1.25, 0.15, Math.sin(k * 0.63) * 1.25); s.scale.setScalar(0.35); g.add(s); }
+    for (let k = 0; k < 4; k++) { const l = mk(pG.log, pM.bark, 0, 0.35, 0); l.scale.set(1.6, 1.6, 1.6); l.rotation.y = k * 0.8; g.add(l); }
+    const fl = makeFlame(1.1, 2.3, 4.2); fl.position.y = 0.4; g.add(fl); place(g, V.x, vy, V.z); obstacles.push({ x: V.x, z: V.z, r: 1.4 });
+    WARDS.push({ t: 3, x: V.x, y: vy, z: V.z, r: 0, obj: g, ward: true }); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, d = 10.5, x = V.x + Math.cos(a) * d, z = V.z + Math.sin(a) * d; hut(x, z, Math.atan2(V.x - x, V.z - z), k); }
+  for (let k = 0; k < 3; k++) { const a = (k + 0.5) / 3 * TAU + 0.3, x = V.x + Math.cos(a) * 6.5, z = V.z + Math.sin(a) * 6.5; brazier(x, z, k < 2); }
+  { const a = 0.3 + TAU / 12, x = V.x + Math.cos(a) * 14.5, z = V.z + Math.sin(a) * 14.5, y = GY(x, z), g = new THREE.Group();   // well
+    const wellM = stoneMat(0xa59c90, THREE.DoubleSide);
+    g.add(mk(new THREE.CylinderGeometry(1.1, 1.2, 0.9, 14, 1, true), wellM, 0, 0.45, 0), mk(new THREE.CircleGeometry(1.0, 14).rotateX(-Math.PI / 2), darkM, 0, 0.3, 0), mk(pG.pole, pM.bark, -1, 1.4, 0), mk(pG.pole, pM.bark, 1, 1.4, 0), mk(new THREE.ConeGeometry(1.5, 0.9, 4).rotateY(Math.PI / 4), pM.thatch, 0, 3.2, 0));
+    place(g, x, y, z); obstacles.push({ x, z, r: 1.3 }); }
+  { const a = 0.3 + TAU * 7 / 12, x = V.x + Math.cos(a) * 13.5, z = V.z + Math.sin(a) * 13.5, y = GY(x, z), g = new THREE.Group();   // the trader's cart
+    const bed = mk(new THREE.BoxGeometry(2.4, 0.2, 1.4), pM.plank, 0, 0.75, 0), w1 = mk(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 12).rotateX(Math.PI / 2), pM.bark, -0.7, 0.5, 0.78), w2 = w1.clone(); w2.position.z = -0.78;
+    g.add(bed, w1, w2); for (let k = 0; k < 4; k++) g.add(mk(new THREE.SphereGeometry(0.34, 8, 6), pM.pillow, -0.8 + k * 0.5, 1.1, (k % 2 - 0.5) * 0.5));
+    place(g, x, y, z, a); obstacles.push({ x, z, r: 1.3 }); CACHES.push({ id: 'village', x, z, give: { twig: 3, moss: 3, pebble: 2, resin: 1 }, what: "Grik's cart" }); }
+  { const x = V.x + Math.cos(0.3 + TAU / 4) * 4.2, z = V.z + Math.sin(0.3 + TAU / 4) * 4.2, y = GY(x, z), g = new THREE.Group();   // a totem with an old troll tooth
+    g.add(mk(new THREE.CylinderGeometry(0.22, 0.3, 4.2, 7), pM.bark, 0, 2.1, 0), mk(new THREE.ConeGeometry(0.45, 1.8, 7), boneM, 0, 4.6, 0)); place(g, x, y, z); obstacles.push({ x, z, r: 0.4 }); }
+  const ring = (k, d = 4.6) => { const a = 0.3 + k * 1.05 + 0.5; return [V.x + Math.cos(a) * d, V.z + Math.sin(a) * d]; };
+  const facing = ([x, z]) => Math.atan2(V.x - x, V.z - z);
+  let s;
+  s = ring(0); npc('Old Nim', 3, s[0], s[1], facing(s), ['Trolls will not cross running water. If one hunts you, run for the river.', 'Climb one of the great trees and you can see the whole wood from the top.', 'Ember seeds glow orange. Five of them lie in a ring round the middle of the wood.']);
+  s = ring(1); npc('Grik', 2, s[0], s[1], facing(s), ['Take a bundle from my cart, once a day. Twigs, moss, pebbles and a drop of resin.', 'Mind the dark. The trolls wake properly when the sun goes.']);
+  s = ring(2); npc('Mossa', 4, s[0], s[1], facing(s), ['Building is easy now: open Craft and pick Goblin hut. Floor, walls, roof and a bed in one go.', 'Under a roof the trolls cannot see you, and the cold bites less.']);
+  s = ring(3); npc('Bram', 1, s[0], s[1], facing(s), ['The Elder Stones stand to the west. Their runes glow at night, and no troll will step inside the ring.'], true);
+  s = ring(4); npc('Wort', 0, s[0], s[1], facing(s), ['Far to the south-west stands the Hollow Tower. Our grandmothers\' grandmothers built it.', 'Down the river there are bones as big as houses. The Bone Ford, we call it.']);
+  NPCS[3].reveals = ['stones']; NPCS[4].reveals = ['tower', 'bones'];
+
+  // a bridge over the river beside the village
+  { const z = bridgeZ(V.z), c = rivX(z), L = Math.sqrt(1 + rivDX(z) ** 2), x0 = c - (RIV_W + 3.4) * L, x1 = c + (RIV_W + 3.4) * L, hw = H(x0, z), he = H(x1, z);
+    const arch = Math.max(0.35, waterY(z) + 1.25 - (hw + he) / 2), yAt = t => lerp(hw, he, t) + arch * Math.sin(Math.PI * t);
+    const b = { x0, x1, z, y: yAt }; BRIDGES.push(b);
+    const n = 30, pl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.12, 2.6), pM.plank, n); pl.castShadow = pl.receiveShadow = true;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = lerp(x0, x1, t), y = yAt(t) - 0.06, sl = Math.atan2(yAt(Math.min(1, t + 0.01)) - yAt(Math.max(0, t - 0.01)), (x1 - x0) * 0.02); dummy.position.set(x, y, z); dummy.rotation.set(0, 0, sl); dummy.scale.set(1, 1, 0.92 + hash2(i, 8) * 0.12); dummy.updateMatrix(); pl.setMatrixAt(i, dummy.matrix); }
+    scene.add(pl);
+    for (const side of [-1.2, 1.2]) {
+      let px = null, py = null;
+      for (let k = 0; k <= 6; k++) { const t = k / 6, x = lerp(x0, x1, t), y = yAt(t); scene.add(mk(pG.pole, pM.bark, x, y + 0.55, z + side)); if (k === 0 || k === 6) brazierLamp(x, y + 1.15, z + side);
+        if (px !== null) { const r = mk(new THREE.CylinderGeometry(0.035, 0.035, 1, 4), ropeM), dx = x - px, dy = y - py, l = Math.hypot(dx, dy); r.scale.y = l; r.position.set((x + px) / 2, (y + py) / 2 + 0.95, z + side); r.rotation.z = -Math.atan2(dx, dy); scene.add(r); }
+        px = x; py = y; }
+    } }
+
+  // the Elder Stones
+  { const S = P_('stones'); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU, x = S.x + Math.cos(a) * 8.5, z = S.z + Math.sin(a) * 8.5; standingStone(x, z, Math.atan2(x - S.x, z - S.z), k, 3.2 + hash2(k, 9) * 1.6); }
+    const alt = mk(new THREE.BoxGeometry(2.6, 0.7, 1.4), stoneM); alt.castShadow = alt.receiveShadow = true; place(alt, S.x, GY(S.x, S.z) + 0.3, S.z, 0.4); obstacles.push({ x: S.x, z: S.z, r: 1.4 });
+    WARD_ONLY.push({ x: S.x, z: S.z, r: 12 });
+    for (let k = 0; k < 5; k++) WISPS.push({ x: S.x, z: S.z, y: GY(S.x, S.z) + 2, r: 4 + k, ph: k * 1.3 }); }
+
+  // the Hollow Tower: a broken ring of stone you can climb
+  { const T = P_('tower'), y = GY(T.x, T.z), R0 = 4.2, Ht = 16;
+    const g = new THREE.CylinderGeometry(R0, R0 + 0.4, Ht, 26, 8, true), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const yy = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); if (yy > Ht / 2 - 0.1) p.setY(i, yy - (vnoise2(a * 2.2 + 9, 1) * 6 + (Math.sin(a * 9) > 0.3 ? 0 : 0.8))); }
+    g.computeVertexNormals(); const m = mk(g, stoneMat(0x9d968a, THREE.DoubleSide), T.x, y + Ht / 2 - 0.4, T.z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const door = mk(new THREE.PlaneGeometry(1.6, 2.6), darkM); place(door, T.x + Math.sin(0.6) * (R0 + 0.45), y + 1.2, T.z + Math.cos(0.6) * (R0 + 0.45), 0.6);
+    for (let k = 0; k < 9; k++) { const a = hash2(k, 11) * TAU, d = R0 + 1.5 + hash2(k, 12) * 3, x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d, r = mk(rockG, stoneM); place(r, x, GY(x, z) + 0.1, z, a, 0.4 + hash2(k, 13) * 0.6); r.castShadow = true; }
+    obstacles.push({ x: T.x, z: T.z, r: R0 + 0.45 });
+    const cx = T.x + Math.sin(1.4) * (R0 + 1.6), cz = T.z + Math.cos(1.4) * (R0 + 1.6), chest = new THREE.Group();
+    chest.add(mk(new THREE.BoxGeometry(1.2, 0.7, 0.8), pM.plank, 0, 0.35, 0), mk(new THREE.BoxGeometry(1.26, 0.12, 0.86), ironM, 0, 0.72, 0)); place(chest, cx, GY(cx, cz), cz, 1.4);
+    obstacles.push({ x: cx, z: cz, r: 0.7 }); CACHES.push({ id: 'tower', x: cx, z: cz, give: { pebble: 4, resin: 2, twig: 2 }, what: 'an old chest' });
+    CLIMBS.push({ x: T.x, z: T.z, base: y - 0.4, top: y + Ht - 2.2, look: 11, rad: () => R0 + 0.75, what: 'the tower' }); }
+
+  // the Bone Ford: a troll's skeleton half sunk in the bank
+  { const B = P_('bones'), y = GY(B.x, B.z), ang = Math.atan2(rivX(B.z) - B.x, 0) || 1.57, g = new THREE.Group();
+    const skull = mk(new THREE.SphereGeometry(2.6, 18, 14), boneM, 0, 1.6, 0); skull.scale.set(1, 0.82, 1.25);
+    const jaw = mk(new THREE.SphereGeometry(1.9, 14, 10, 0, TAU, Math.PI * 0.45, Math.PI * 0.55), boneM, 0, 0.6, 1.4); jaw.scale.set(1, 0.7, 1.3);
+    g.add(skull, jaw);
+    for (const sx of [-1, 1]) { const e = mk(new THREE.SphereGeometry(0.7, 10, 8), darkM, sx * 1.05, 2.0, 2.45); e.scale.set(1, 0.8, 0.5); g.add(e); const tu = mk(new THREE.ConeGeometry(0.35, 2.2, 8), boneM, sx * 1.2, 0.5, 2.6); tu.rotation.x = -0.4; g.add(tu); }
+    place(g, B.x, y - 0.2, B.z, ang + 0.5); obstacles.push({ x: B.x, z: B.z, r: 3.0 });
+    for (let k = 0; k < 6; k++) { const d = 5 + k * 1.6, x = B.x - Math.sin(ang + 0.5) * d, z = B.z - Math.cos(ang + 0.5) * d, rib = mk(new THREE.TorusGeometry(2.6 - k * 0.2, 0.26, 6, 18, Math.PI), boneM); place(rib, x, GY(x, z) - 0.3, z, ang + 0.5 + Math.PI / 2); rib.castShadow = true; obstacles.push({ x, z, r: 0.5 }); }
+    for (let k = 0; k < 5; k++) { const a = hash2(k, 14) * TAU, d = 6 + hash2(k, 15) * 7, x = B.x + Math.cos(a) * d, z = B.z + Math.sin(a) * d, bn = mk(new THREE.CylinderGeometry(0.22, 0.3, 4 + hash2(k, 16) * 3, 7), boneM); place(bn, x, GY(x, z) + 0.15, z, a); bn.rotation.z = Math.PI / 2; bn.castShadow = true; }
+    for (let k = 0; k < 6; k++) WISPS.push({ x: rivX(B.z) - 2, z: B.z + (k - 2.5) * 6, y: waterY(B.z) + 1.4, r: 2 + k * 0.5, ph: k * 2.1 }); }
+  for (let k = 0; k < 6; k++) { const z = -40 + k * 30; WISPS.push({ x: rivX(z) + (k % 2 ? 4 : -4), z, y: waterY(z) + 1.2, r: 3, ph: k }); }
+
+  // wisps: pale lights that drift at night
+  const wm = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(0.45, 1, 0.85).multiplyScalar(2.2), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false });
+  for (const w of WISPS) { w.s = new THREE.Sprite(wm); w.s.scale.setScalar(0.7); scene.add(w.s); }
+  WISPS.mat = wm;
+}
+// the bridge goes where neither end runs into a giant tree
+function bridgeZ(z0) {
+  for (let k = 0; k <= 40; k++) {
+    const z = z0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, c = rivX(z), span = (RIV_W + 3.4) * Math.sqrt(1 + rivDX(z) ** 2);
+    if (!trees.some(t => Math.abs(t.z - z) < t.cr + 4 && Math.abs(t.x - c) < span + t.cr + 4)) return z;
+  }
+  return z0;
+}
+function brazierLamp(x, y, z) { const g = new THREE.Group(); g.add(mk(new THREE.BoxGeometry(0.28, 0.34, 0.28), ironM, 0, 0, 0), mk(new THREE.BoxGeometry(0.18, 0.22, 0.18), winM, 0, 0, 0)); place(g, x, y, z); }
+
+/* --- climbing: the giant trees and the tower --- */
+const CLIMBS = trees.map(t => ({ x: t.x, z: t.z, base: H(t.x, t.z) - 2, top: H(t.x, t.z) + 70, look: 22, rad: yl => t.r * (1 + 0.5 * Math.exp(-Math.max(0, yl) / 7)) + 0.55, what: 'the tree' }));
+function nearClimb() {
+  let best = null, bd = 1.7;
+  for (const o of CLIMBS) { const d = Math.hypot(P.x - o.x, P.z - o.z) - o.rad(P.y - o.base); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function startClimb(o) {
+  P.climb = { o, a: Math.atan2(P.x - o.x, P.z - o.z), y: P.y + 0.3, h: 0.3 }; P.crouch = false; P.vy = 0;
+  if (!LAND_ST.climbed) { LAND_ST.climbed = true; toast(TOUCH ? 'Push up to climb, sideways to go round. Jump to let go.' : 'W climbs, S goes down, A and D go round. Space lets go.'); }
+}
+function climbLetGo(jumped) {
+  const c = P.climb; if (!c) return; P.climb = null;
+  P.kx = Math.sin(c.a) * (jumped ? 7 : 3); P.kz = Math.cos(c.a) * (jumped ? 7 : 3); P.vy = jumped ? 4.5 : 0; P.onGround = false;
+}
+function climbTick(dt) {
+  const c = P.climb, o = c.o;
+  const ix = joy.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iz = joy.y + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const fast = keys.shift || Math.hypot(joy.x, joy.y) > 0.93; let up = clamp(-iz, -1, 1); const side = clamp(ix, -1, 1);
+  if (P.tired && up > 0) up = 0;
+  if (up > 0.1) { P.stam -= (fast ? 13 : 6) * Math.abs(up) * dt; if (P.stam <= 0) { P.stam = 0; P.tired = true; toast('Your arms give out. You slide down.'); } }
+  else P.stam = Math.min(100, P.stam + 9 * dt);
+  if (P.stam > 30) P.tired = false;
+  let vy = up * (fast && up > 0 ? 5.5 : 3.4); if (P.tired) vy = Math.min(vy, -1.6);
+  c.y = Math.min(o.top, c.y + vy * dt);
+  const rr = o.rad(c.y - o.base); c.a += side * 3 * dt / rr;
+  const ox = P.x, oz = P.z, oy = P.y;
+  P.x = o.x + Math.sin(c.a) * rr; P.z = o.z + Math.cos(c.a) * rr; P.y = c.y; P.vy = 0; P.onGround = false; P.kx = P.kz = 0;
+  P.speed = Math.hypot(P.x - ox, P.z - oz, P.y - oy) / Math.max(dt, 0.001);
+  P.yaw = Math.atan2(o.x - P.x, o.z - P.z);
+  c.t = (c.t || 0) + dt; if (side || c.t < 0.8) cam.yaw = lerpAngle(cam.yaw, c.a, dt * 2.5);   // otherwise the player may look around freely
+  const gy = H(P.x, P.z); c.h = c.y - gy;
+  if (c.y <= gy + 0.05 && vy <= 0) { P.climb = null; P.y = gy; P.onGround = true; P.kx = Math.sin(c.a) * 2; P.kz = Math.cos(c.a) * 2; return; }
+  if (c.h > o.look) lookout(o);
+}
+function climbPose(g, t, speed) {
+  const u = g.userData, m = clamp(speed / 3, 0, 1), s = Math.sin(t * 8) * m;
+  u.armL.rotation.x = -2.6 + s * 0.5; u.armR.rotation.x = -2.6 - s * 0.5; u.legL.rotation.x = -0.7 - s * 0.45; u.legR.rotation.x = -0.7 + s * 0.45;
+  u.body.rotation.x = -0.12; u.torch.visible = false;
+}
+const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const dirTo = (x, z) => DIRS[((Math.round(Math.atan2(x - P.x, -(z - P.z)) / (Math.PI / 4)) % 8) + 8) % 8];
+function lookout(o) {
+  const fresh = PLACES.filter(p => !LAND_ST.found.has(p.id) && !LAND_ST.seen.has(p.id));
+  if (!fresh.length) return;
+  for (const p of fresh) LAND_ST.seen.add(p.id);
+  toast('From up here you can see ' + fresh.map(p => p.name + ' to the ' + dirTo(p.x, p.z)).join(', ') + '. They are on your compass now.'); toastT = 6; saveLocal();
+}
+// standing on a bridge deck
+function groundAt(x, z, y) {
+  const h = H(x, z);
+  for (const b of BRIDGES) { const t = (x - b.x0) / (b.x1 - b.x0); if (t < 0 || t > 1 || Math.abs(z - b.z) > 1.3) continue; const dy = b.y(t); if (y >= dy - 0.8) return Math.max(h, dy); }
+  return h;
+}
+const onBridge = () => BRIDGES.some(b => { const t = (P.x - b.x0) / (b.x1 - b.x0); return t >= 0 && t <= 1 && Math.abs(P.z - b.z) <= 1.3 && P.y >= b.y(t) - 0.2; });
+function wadeK() { if (onBridge()) return 1; const d = waterDepth(P.x, P.z); return d > 1.0 ? 0.5 : d > 0.35 ? 0.72 : 1; }
+function landed(vy) {
+  if (vy > -23 || waterDepth(P.x, P.z) > 0.9) return; const dmg = Math.min(35, (-vy - 23) * 1.4); P.hp -= dmg; sfx.hurt(); cam.shake = Math.max(cam.shake, 0.45);
+  if (P.hp <= 0) die('You fell from a great height.'); else toast('Oof. That was a long way down.');
+}
+function swimTick(dt) {
+  const d = waterDepth(P.x, P.z), wy = waterY(P.z), was = P.swim;
+  P.swim = d > 1.0 && P.y <= wy - 0.8 && !onBridge();
+  if (P.swim) { P.y = wy - 0.85; P.vy = Math.max(0, P.vy); P.onGround = true; if (P.torchOn) { P.torchOn = false; toast('Your torch hissed out in the water.'); } }
+  if (P.swim && !was && !LAND_ST.swam) { LAND_ST.swam = true; toast('You are swimming. Trolls will not follow you into running water.'); }
+}
+
+/* --- talking, supplies, climbing: what Use does here --- */
+function nearNpc() { let b = null, bd = 3; for (const n of NPCS) { const d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd) { bd = d; b = n; } } return b; }
+function nearCache() { return CACHES.find(c => Math.hypot(c.x - P.x, c.z - P.z) < 3) || null; }
+function landsUse() {
+  if (P.climb) { climbLetGo(false); return true; }
+  const n = nearNpc(); if (n) {
+    toast(n.name + ': ' + n.lines[n.li % n.lines.length]); toastT = 6; n.li++;
+    if (n.reveals) { let any = false; for (const id of n.reveals) if (!LAND_ST.found.has(id) && !LAND_ST.seen.has(id)) { LAND_ST.seen.add(id); any = true; } if (any) saveLocal(); }
+    return true;
+  }
+  const c = nearCache(); if (c) {
+    if (LAND_ST.cache[c.id] === dayNum) { toast('You already took from ' + c.what + ' today. Come back tomorrow.'); return true; }
+    LAND_ST.cache[c.id] = dayNum; for (const [k, v] of Object.entries(c.give)) P.inv[k] += v; sfx.craft();
+    toast('From ' + c.what + ': ' + costText(c.give) + '.'); saveLocal(); return true;
+  }
+  const o = nearClimb(); if (o && !P.dead && !P.swim) { startClimb(o); return true; }
+  return false;
+}
+function landsPrompt(key) {
+  if (P.climb) return '';
+  const n = nearNpc(); if (n) return 'Talk to ' + n.name + key;
+  const c = nearCache(); if (c) return (LAND_ST.cache[c.id] === dayNum ? 'Taken today: ' : 'Take from ') + c.what + key;
+  return nearClimb() && !P.swim ? 'Climb ' + nearClimb().what + key : '';
+}
+function landsUseLabel() { if (P.climb) return 'Let go'; if (nearNpc()) return 'Talk'; if (nearCache()) return 'Take'; if (nearClimb() && !P.swim) return 'Climb'; return 'Use'; }
+function landsSave() { return { f: [...LAND_ST.found], s: [...LAND_ST.seen], c: LAND_ST.cache }; }
+function landsLoad(d) {
+  if (!d || typeof d !== 'object') return; const ok = id => PLACES.some(p => p.id === id);
+  LAND_ST.found = new Set((Array.isArray(d.f) ? d.f : []).filter(ok)); LAND_ST.seen = new Set((Array.isArray(d.s) ? d.s : []).filter(ok));
+  LAND_ST.cache = {}; if (d.c && typeof d.c === 'object') for (const c of CACHES) if (Number.isFinite(d.c[c.id])) LAND_ST.cache[c.id] = d.c[c.id] | 0;
+}
+
+/* --- the compass --- */
+function compass() {
+  const el = $('cmpI'); if (!el) return;
+  // top row: the four winds and a mark for each known place; bottom row: names, nearest the middle first, never overlapping
+  const camB = Math.atan2(-Math.sin(cam.yaw), -Math.cos(cam.yaw)), W = el.clientWidth || 300, out = [], names = [], taken = [];
+  const rel = b => Math.atan2(Math.sin(b - camB), Math.cos(b - camB)), at = r => (0.5 + r / 2.9) * 100;
+  [['N', Math.PI], ['E', Math.PI / 2], ['S', 0], ['W', -Math.PI / 2]].forEach(([l, b]) => { const r = rel(b); if (Math.abs(r) < 1.45) out.push(`<span class="cd" style="left:${at(r)}%">${l}</span>`); });
+  const mark = (x, z, glyph, label, cls) => { const r = rel(Math.atan2(x - P.x, z - P.z)); if (Math.abs(r) > 1.45) return; out.push(`<span class="${cls}" style="left:${at(r)}%">${glyph}</span>`); names.push({ r, label, cls }); };
+  for (const p of PLACES) {
+    const f = LAND_ST.found.has(p.id), s = LAND_ST.seen.has(p.id); if (!f && !s) continue;
+    const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < p.r) continue;
+    mark(p.x, p.z, f ? '◆' : '?', p.name.replace(/^the /, '') + ` <em>${Math.round(d)}</em>`, f ? 'cp' : 'cq');
+  }
+  const bed = myPieces.find(p => p.t === 4); if (bed && Math.hypot(bed.x - P.x, bed.z - P.z) > 8) mark(bed.x, bed.z, '⌂', 'camp', 'cc');
+  names.sort((a, b) => Math.abs(a.r) - Math.abs(b.r));
+  for (const n of names) {
+    const cx = at(n.r) / 100 * W, w = n.label.replace(/<[^>]+>/g, '').length * 6.2 + 8, lo = cx - w / 2, hi = cx + w / 2;
+    if (lo < 2 || hi > W - 2 || taken.some(([a, b]) => lo < b + 6 && hi > a - 6)) continue;
+    taken.push([lo, hi]); out.push(`<span class="${n.cls} cn" style="left:${at(n.r)}%">${n.label}</span>`);
+  }
+  el.innerHTML = out.join('');
+}
+
+/* --- every frame --- */
+let landT = 0, riverSnd = null;
+function landsTick(dt) {
+  if (P.grace > 0) P.grace -= dt;
+  const n = nightF;
+  waterNormal.offset.y -= dt * 0.035; waterNormal.offset.x = Math.sin(clock * 0.2) * 0.01;
+  MIST.mat.opacity = 0.05 + n * 0.16 + Math.max(0, 1 - Math.abs(dayPhase - 0.05) / 0.08) * 0.1;
+  for (const s of MIST) s.position.x += Math.sin(clock * 0.1 + s.userData.ph) * dt * 0.3;
+  WISPS.mat.opacity = n * 0.95;
+  if (n > 0.02) for (const w of WISPS) { const t = clock * 0.35 + w.ph; w.s.position.set(w.x + Math.sin(t) * w.r, w.y + Math.sin(t * 2.3) * 0.6, w.z + Math.sin(t * 2) * w.r * 0.5); }
+  for (const m of RUNES) m.opacity = 0.25 + n * 0.75 + Math.sin(clock * 1.3) * 0.08;
+  for (const c of NPCS) {
+    const d = Math.hypot(P.x - c.x, P.z - c.z), want = d < 6 ? Math.atan2(P.x - c.x, P.z - c.z) : c.base;
+    c.yaw = lerpAngle(c.yaw, want, dt * 3); c.g.rotation.y = c.yaw; animGnome(c.g, 0, clock + c.ph, false, c.torch && n > 0.2);
+    c.g.userData.armL.rotation.x = Math.sin(clock * 1.1 + c.ph) * 0.12;
+  }
+  if (P.climb && P.climb.h > 10) scene.fog.density *= lerp(1, 0.5, clamp((P.climb.h - 10) / 25, 0, 1));
+  if (P.swim && isNight()) P.warm = Math.max(0, P.warm - 1.6 * dt);
+  if (AC && !riverSnd) {
+    const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0); for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.7;
+    const g = AC.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(master); src.start(); riverSnd = g;
+  }
+  if (riverSnd) riverSnd.gain.value = 0.16 * clamp(1 - (Math.abs(rivS(P.x, P.z)) - RIV_W) / 34, 0, 1) ** 2;
+  landT -= dt; if (landT > 0) return; landT = 0.15;
+  if (started && !P.dead) for (const p of PLACES) if (!LAND_ST.found.has(p.id) && Math.hypot(p.x - P.x, p.z - P.z) < p.r + 12) { LAND_ST.found.add(p.id); toast('Discovered: ' + p.say); toastT = 6; sfx.craft(); saveLocal(); }
+  compass();
+}
+buildLands(); reindexPieces();
 
 /* ---------- menu and start ---------- */
-$('ctl').textContent = TOUCH ? 'Left thumb moves (push to the edge to run). Right thumb looks around. Tap pack items to eat.' : 'WASD move, Shift run, drag mouse to look, Space jump, C sneak, E gather, F torch, Q throw, B craft and build, R rotate, click to place.';
+$('ctl').textContent = TOUCH ? 'Left thumb moves (push to the edge to run). Right thumb looks around. Tap pack items to eat. Tap Use by a great tree to climb.' : 'WASD move, Shift run, drag mouse to look, Space jump, C sneak, E gather or climb, F torch, Q throw, B craft and build, R rotate, click to place.';
 HATS.forEach((h, i) => { const b = document.createElement('button'); b.style.background = '#' + h.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Hood colour ' + (i + 1)); b.onclick = () => { P.color = i; pickHat(); }; $('hats').append(b); });
 function pickHat() { [...$('hats').children].forEach((b, i) => b.classList.toggle('sel', i === P.color)); me.userData.hatM.color.setHex(HATS[P.color]); }
 function enter() {
   P.name = ($('name').value.trim() || 'Goblin').slice(0, 12); pickHat(); if (P.tools.cloak) setCloak(me, true);
   $('menu').classList.add('hide'); $('hud').classList.remove('hide'); initAudio();
-  if (!started) { started = true; toast('Dark comes soon. Gather twigs and resin for a torch.'); }
+  if (!started) { started = true; P.grace = 45; toast('Dark comes soon. Gather twigs and resin for a torch.'); }
   saveLocal();
 }
 $('go').onclick = enter;
@@ -1882,7 +2298,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const raw = (t - lastT) / 1000, dt = Math.min(0.05, raw || 0.016); lastT = t; clock += dt; perfTick(raw);
   if (started) updatePlayer(dt); else { cam.yaw += dt * 0.05; me.position.set(P.x, P.y + hum(P.x, P.z), P.z); }
-  updateTrolls(dt); netTick(dt); updateWorld(dt); updateCamera(dt); if (started) updateHud(dt);
+  updateTrolls(dt); netTick(dt); updateWorld(dt); landsTick(dt); updateCamera(dt); if (started) updateHud(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
 window.__game = { P, trolls, cam, embers, fires: () => fires, step: frame, set phase(v) { dayPhase = v; }, get phase() { return dayPhase; }, startBuild, placePiece, use, resources, remotes, amHost, gfx: applyTier, get tier() { return tier; } };
