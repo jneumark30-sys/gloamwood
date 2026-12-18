@@ -1,6 +1,6 @@
 # Gloamwood
 
-A 3D co-op survival game in the browser. You are a goblin the size of an acorn in a giant dark forest, and the trolls are the size of a house.
+A 3D co-op survival game in the browser. You are a goblin-gnome the size of an acorn in a giant dark forest, and the trolls are the size of a house.
 
 **Play: https://jneumark30-sys.github.io/gloamwood/**
 
@@ -34,4 +34,4 @@ Parties use Supabase Realtime (`config.js` holds the project's publishable key, 
 
 ## Credits
 
-Built with [three.js](https://threejs.org/) and [supabase-js](https://github.com/supabase/supabase-js), both MIT licensed (see `LICENSES.md`). All characters, textures and models are made in code; there are no image files.
+Built with [three.js](https://threejs.org/) and [supabase-js](https://github.com/supabase/supabase-js), both MIT licensed (see `LICENSES.md`). All characters, textures and models are made in code; there are no image files. The goblin-gnome's look is after [Purple Goblin](https://sketchfab.com/3d-models/purple-goblin-bd7bb8b1b3884ade999281eb67dd00d7) by dungdao ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), rebuilt in code and crossed with a gnome (a pointed hat and a beard).

@@ -2,6 +2,10 @@
 
 Gloamwood ships two libraries. Everything else (characters, textures, sounds, models) is made in the game's own code.
 
+## Design credit: "Purple Goblin" by dungdao
+
+The player's goblin-gnome is modelled after "Purple Goblin" by dungdao (https://sketchfab.com/3d-models/purple-goblin-bd7bb8b1b3884ade999281eb67dd00d7), licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: no mesh or texture from it is used; its look (two-tone purple and pale green skin, bulbous nose, toothy grin, batwing ears, pot belly, leather vest, bandaged arms, sandals) was rebuilt from scratch in code, simplified, and crossed with a gnome (pointed felt hat, beard).
+
 ## three.js 0.187.0 (vendor/three-gloam.min.js)
 
 ```

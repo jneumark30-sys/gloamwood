@@ -125,13 +125,14 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #cmpI .cq{color:#9fc4d8}
 #cmpI .cc{color:var(--green)}
 #cmpI .cn{top:17px;font-size:11px;line-height:16px}
+.credit{opacity:.6;font-size:11px}.credit a{color:inherit}
 @media (max-width:640px){#compass{top:calc(max(8px,env(safe-area-inset-top)) + 80px);width:40vw}}
 #cmpI em{font-style:normal;opacity:.7;font-size:11px}
 </style>
 <div id="menu" class="overlay">
   <div class="card">
     <h1>Gloamwood</h1>
-    <p class="small">You are a goblin the size of an acorn. The trolls are the size of a house.</p>
+    <p class="small">You are a goblin-gnome the size of an acorn. The trolls are the size of a house.</p>
     <h2>Your goblin</h2>
     <input id="name" maxlength="12" placeholder="Name" autocomplete="off">
     <div id="hats"></div>
@@ -156,6 +157,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
     <p>Trolls see you from far away. Sneak in tall grass, ferns or under mushroom caps to vanish. Tree trunks block their sight.</p>
     <p>Trolls will not cross running water. Climb the great trees to hide from them and to see far. Somewhere in the wood are a goblin village, a ring of old stones, a ruined tower and the bones of a troll.</p>
     <p class="small" id="ctl"></p>
+    <p class="small credit">The goblin-gnome's look is after <a href="https://sketchfab.com/3d-models/purple-goblin-bd7bb8b1b3884ade999281eb67dd00d7" target="_blank" rel="noopener">Purple Goblin</a> by dungdao (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), rebuilt in code and crossed with a gnome.</p>
   </div>
 </div>
 <div id="craft" class="overlay hide">
@@ -925,66 +927,110 @@ const SAPLING = (() => {
 })();
 const needleMat = enh(std({ map: NEEDLE, alphaTest: 0.45, roughness: 0.85, color: 0xb8c8a0 }), { wind: 0.05, windY: true });
 
-/* ---------- goblin (original design): green warty skin, big pointed ears, hooked nose, slit-pupil eyes, ragged tunic, hood with a drooping tail ---------- */
+/* ---------- goblin-gnome (v5): half goblin, half gnome ----------
+   Goblin side, after "Purple Goblin" by dungdao (CC-BY 4.0): two-tone purple and pale green skin, a huge bulbous nose, a wide peg-toothed
+   grin, batwing ears, beady eyes, little horns, a pot belly, a leather vest and loincloth, bandaged forearms and sandals.
+   Gnome side: a tall floppy pointed hat in the player's colour, and a wispy goatee. Built in code like everything else. */
 const HATS = [0xb5372e, 0x2f6fa8, 0xd9a521, 0x6b3fa0, 0x2f8f5b];
+const SKIN_A = new THREE.Color(0xb47cbc), SKIN_B = new THREE.Color(0xdce6a8), NOSE = new THREE.Color(0xcf94cc);   // purple, pale green, the nose's mauve
+// two-tone skin: f(x, y, z) is 0 for purple and 1 for pale green, per vertex
+function tint(g, f = () => 0, A = SKIN_A, B = SKIN_B) {
+  const p = g.attributes.position, c = new Float32Array(p.count * 3), t = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { t.copy(A).lerp(B, clamp(f(p.getX(i), p.getY(i), p.getZ(i)), 0, 1)); c[i * 3] = t.r; c[i * 3 + 1] = t.g; c[i * 3 + 2] = t.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+}
 const GN = (() => {
   const lean = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.max(0, p.getY(i) - 0.35) * 0.22); g.computeVertexNormals(); return g; };   // hunch forward
-  const tunic = lean(new THREE.LatheGeometry(V2([[0, 0.2], [0.27, 0.22], [0.34, 0.3], [0.36, 0.42], [0.33, 0.56], [0.29, 0.7], [0.23, 0.82], [0.14, 0.9], [0, 0.93]]), 28));
-  const skirt = (() => { const g = new THREE.CylinderGeometry(0.31, 0.38, 0.24, 18, 1, true).translate(0, 0.25, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.2 && i % 2 === 0) p.setY(i, p.getY(i) - 0.08); g.computeVertexNormals(); return twoSided(g); })();
-  const belt = lean(new THREE.TorusGeometry(0.345, 0.028, 6, 32).rotateX(Math.PI / 2).translate(0, 0.42, 0)), pouch = ellip(0.08, 0.22, 0.36, 0.25, 1, 1.15, 0.7, 12, 10);
-  const neck = new THREE.CylinderGeometry(0.1, 0.12, 0.16, 12).translate(0, 0.95, 0.15);
-  const head = blob([
-    { c: [0, 1.13, 0.13], r: [0.23, 0.2, 0.22] }, { c: [0, 1.01, 0.22], r: [0.19, 0.1, 0.15] }, { c: [0, 0.955, 0.3], r: [0.07, 0.06, 0.06] },
-    { c: [0, 1.175, 0.29], r: [0.17, 0.05, 0.07] }, { c: [-0.12, 1.05, 0.28], r: [0.07, 0.06, 0.06] }, { c: [0.12, 1.05, 0.28], r: [0.07, 0.06, 0.06] }
-  ], [0, 1.1, 0.18], 0.06, 40, 28);
-  const nose = sweep([[0, 1.11, 0.34], [0, 1.085, 0.43], [0, 1.035, 0.5], [0, 0.995, 0.515]], [0.06, 0.045, 0.03, 0.012], 10, 3);
-  const ear = (m, inner) => { const g = inner ? ellip(1, m * 0.16, 0.06, 0.028, 0.1, 0.042, 0.014, 12, 8) : sweep([[0, 0, 0], [m * 0.12, 0.04, 0], [m * 0.24, 0.09, 0], [m * 0.36, 0.15, 0]], [0.08, 0.08, 0.05, 0.006], 10, 3).scale(1, 1, 0.35); return g.rotateY(m * 0.3).translate(m * 0.19, 1.11, 0.12); };
-  const eyes = merge([ellip(0.056, -0.088, 1.125, 0.335, 1, 0.82, 0.72, 16, 12), ellip(0.056, 0.088, 1.125, 0.335, 1, 0.82, 0.72, 16, 12)]);
-  const lids = merge([ellip(0.064, -0.088, 1.15, 0.33, 1.05, 0.45, 0.75, 14, 8), ellip(0.064, 0.088, 1.15, 0.33, 1.05, 0.45, 0.75, 14, 8)]);   // heavy lids give a sly look
-  const pupils = merge([ellip(0.018, -0.088, 1.118, 0.37, 0.55, 1.5, 0.5, 8, 6), ellip(0.018, 0.088, 1.118, 0.37, 0.55, 1.5, 0.5, 8, 6)]);
-  const mouth = (() => { const g = new THREE.TorusGeometry(0.075, 0.014, 6, 20, Math.PI * 0.9).rotateZ(Math.PI * 1.05), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) ** 2 * 6); g.computeVertexNormals(); return g.translate(0, 1.07, 0.372); })();
-  const fangs = merge([new THREE.ConeGeometry(0.02, 0.055, 6).translate(-0.04, 1.036, 0.362), new THREE.ConeGeometry(0.02, 0.055, 6).translate(0.04, 1.036, 0.362)]);
-  const hood = merge([
-    twoSided(new THREE.SphereGeometry(0.255, 28, 14, 0, TAU, 0, Math.PI * 0.55).scale(1.08, 1, 1.05).rotateX(-0.45).translate(0, 1.14, 0.1)),
-    sweep([[0, 1.3, -0.02], [0, 1.37, -0.18], [0, 1.31, -0.35], [0, 1.17, -0.44], [0, 1.03, -0.42]], [0.17, 0.12, 0.08, 0.04, 0.008], 16, 4),
-    new THREE.TorusGeometry(0.17, 0.06, 8, 24).rotateX(Math.PI / 2 - 0.25).translate(0, 0.9, 0.12)
+  const leanZ = y => Math.max(0, y - 0.35) * 0.22;
+  // body: a pot belly, pale green in front
+  const torso = tint(lean(blob([
+    { c: [0, 0.43, 0.04], r: [0.285, 0.245, 0.275] }, { c: [0, 0.66, -0.01], r: [0.26, 0.2, 0.21] }, { c: [0, 0.8, -0.01], r: [0.3, 0.085, 0.16] }, { c: [0, 0.3, -0.02], r: [0.25, 0.12, 0.21] }
+  ], [0, 0.55, 0.02], 0.08, 36, 26)), (x, y, z) => sstep(0.0, 0.17, z) * sstep(0.7, 0.56, y) * sstep(0.27, 0.16, Math.abs(x)));
+  const navel = ellip(0.022, 0, 0.43, 0.32 + leanZ(0.43), 1, 0.8, 0.5, 8, 6);
+  const vest = (() => { const g = new THREE.LatheGeometry(V2([[0.21, 0.49], [0.3, 0.55], [0.315, 0.65], [0.31, 0.75], [0.285, 0.84], [0.21, 0.9], [0.11, 0.94]]), 26, 0.78, TAU - 1.56); g.scale(1, 1, 0.86); return twoSided(lean(g)); })();
+  const belt = lean(new THREE.TorusGeometry(0.27, 0.026, 6, 30).rotateX(Math.PI / 2).scale(1, 1, 0.86).translate(0, 0.3, 0)), buckle = new THREE.BoxGeometry(0.07, 0.055, 0.02).translate(0, 0.3, 0.245);
+  const flap = (z, s) => { const g = new THREE.PlaneGeometry(0.22, 0.19, 2, 2).translate(0, 0.2, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (0.7 + (y - 0.105) * 1.6)); if (y < 0.12 && i % 2) p.setY(i, y - 0.03); p.setZ(i, z + s * (0.3 - y) * 0.15 + s * Math.abs(p.getX(i)) * -0.25); } g.computeVertexNormals(); return twoSided(g); };
+  const loin = merge([flap(0.235, 1), flap(-0.22, -1)]);
+  const neck = tint(new THREE.CylinderGeometry(0.1, 0.12, 0.16, 12).translate(0, 0.93, 0.13));
+  // head: a wide jaw and cheeks under a heavy brow, pale green below the eyes
+  const head = tint(blob([
+    { c: [0, 1.14, 0.1], r: [0.215, 0.2, 0.21] }, { c: [0, 1.0, 0.19], r: [0.25, 0.115, 0.175] }, { c: [0, 1.175, 0.27], r: [0.17, 0.045, 0.06] },
+    { c: [-0.14, 1.04, 0.27], r: [0.075, 0.065, 0.06] }, { c: [0.14, 1.04, 0.27], r: [0.075, 0.065, 0.06] }, { c: [0, 0.925, 0.26], r: [0.085, 0.05, 0.06] }
+  ], [0, 1.08, 0.15], 0.06, 44, 30), (x, y, z) => sstep(1.125, 1.05, y) * sstep(-0.02, 0.16, z));
+  // a big round nose that hangs over the grin
+  const nose = tint(blob([{ c: [0, 1.065, 0.455], r: [0.108, 0.088, 0.098] }, { a: [0, 1.17, 0.3], b: [0, 1.09, 0.42], r: [0.04, 0.066] }, { c: [-0.074, 1.03, 0.415], r: [0.05, 0.046, 0.045] }, { c: [0.074, 1.03, 0.415], r: [0.05, 0.046, 0.045] }], [0, 1.07, 0.42], 0.035, 30, 22), (x, y, z) => sstep(0.4, 0.55, z) * 0.25, NOSE, new THREE.Color(0xe2aed8));
+  const nostrils = merge([ellip(0.021, -0.04, 0.99, 0.48, 1, 0.55, 1, 8, 6), ellip(0.021, 0.04, 0.99, 0.48, 1, 0.55, 1, 8, 6)]);
+  const eyes = merge([ellip(0.034, -0.09, 1.125, 0.318, 1, 0.9, 0.8, 14, 10), ellip(0.034, 0.09, 1.125, 0.318, 1, 0.9, 0.8, 14, 10)]);
+  const lids = tint(merge([ellip(0.042, -0.09, 1.145, 0.315, 1.1, 0.5, 0.85, 14, 8), ellip(0.042, 0.09, 1.145, 0.315, 1.1, 0.5, 0.85, 14, 8)]));
+  const pupils = merge([ellip(0.011, -0.09, 1.122, 0.346, 0.6, 1.6, 0.5, 8, 6), ellip(0.011, 0.09, 1.122, 0.346, 0.6, 1.6, 0.5, 8, 6)]);
+  // the grin follows the face: zf is the front of the jaw at the mouth's height
+  const my = x => 0.962 + 1.25 * x * x, zf = x => 0.19 + 0.175 * Math.sqrt(Math.max(0, 1 - 0.1 - (x / 0.25) ** 2)) + 0.004;
+  const mouth = sweep([-0.175, -0.12, -0.06, 0, 0.06, 0.12, 0.175].map(x => [x, my(x), zf(x)]), [0.008, 0.019, 0.024, 0.026, 0.024, 0.019, 0.008], 10, 2);
+  const teeth = merge([
+    ...[-0.135, -0.085, -0.035, 0.035, 0.085, 0.135].map((x, i) => new THREE.ConeGeometry(0.017 - Math.abs(x) * 0.03, 0.042 + (i % 2) * 0.008, 6).rotateX(Math.PI).translate(x, my(x) + 0.006, zf(x) + 0.014)),
+    ...[-0.11, -0.055, 0.06, 0.115].map(x => new THREE.ConeGeometry(0.014, 0.036, 6).translate(x, my(x) - 0.012, zf(x) + 0.01))
   ]);
-  const sleeve = m => sweep([[0, 0.03, 0], [m * 0.04, -0.1, 0.01], [m * 0.06, -0.2, 0.03]], [0.085, 0.075, 0.07], 10, 3);
-  const arm = m => merge([sweep([[m * 0.05, -0.15, 0.02], [m * 0.07, -0.32, 0.05], [m * 0.07, -0.48, 0.07]], [0.05, 0.04, 0.045], 10, 3), ellip(0.07, m * 0.07, -0.54, 0.08, 0.9, 1.1, 0.8, 12, 10),
-    ...[-1, 0, 1].map(f => sweep([[m * 0.07 + f * 0.03, -0.58, 0.1], [m * 0.07 + f * 0.035, -0.66, 0.12], [m * 0.07 + f * 0.035, -0.7, 0.1]], [0.022, 0.016, 0.004], 6, 2))]);
-  const leg = merge([sweep([[0, 0.02, 0], [0, -0.12, 0.01], [0, -0.22, 0]], [0.065, 0.05, 0.055], 10, 3), ellip(0.1, 0, -0.27, 0.1, 0.85, 0.5, 1.9, 14, 10), sweep([[0, -0.29, 0.22], [0, -0.28, 0.31], [0, -0.25, 0.35]], [0.05, 0.03, 0.008], 8, 2)]);
-  const wrap = new THREE.CylinderGeometry(0.07, 0.075, 0.1, 10).translate(0, -0.19, 0);
+  const goatee = sweep([[0, 0.915, 0.28], [0, 0.87, 0.315], [0.006, 0.82, 0.33], [0.016, 0.77, 0.325], [0.03, 0.735, 0.31]], [0.05, 0.045, 0.032, 0.016, 0.002], 12, 3).scale(1.35, 1, 0.8);   // a gnome's wispy beard, below the grin
+  // batwing ears: broad, flat, sweeping out and back, with a pale inside
+  const earPts = [[0, 0.06], [0.1, 0.11], [0.22, 0.14], [0.34, 0.155], [0.47, 0.18], [0.41, 0.105], [0.37, 0.065], [0.31, 0.04], [0.27, -0.005], [0.2, -0.015], [0.15, -0.055], [0.07, -0.07], [0, -0.06]];
+  const shape = (m, k) => { const s = new THREE.Shape(), P = earPts.map(([x, y]) => new THREE.Vector2(m * (0.22 + (x - 0.22) * k), 0.05 + (y - 0.05) * k)); s.moveTo(P[0].x, P[0].y); s.splineThru(P.slice(1)); s.closePath(); return s; };
+  const bend = (g, m, z0) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const ax = Math.abs(p.getX(i)); p.setZ(i, p.getZ(i) + z0 - 0.55 * ax * ax); p.setY(i, p.getY(i) + 0.08 * ax); } g.computeVertexNormals(); return g.rotateY(m * 0.42).rotateZ(m * 0.06).translate(m * 0.19, 1.085, 0.07); };
+  const ear = m => tint(bend(new THREE.ExtrudeGeometry(shape(m, 1), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 6 }), m, -0.01));
+  const earIn = m => bend(new THREE.ShapeGeometry(shape(m, 0.74), 6), m, 0.02);
+  // the gnome hat: a tall felt cone that bends back and flops, with a leather band; two horns poke through it
+  const hatG = (() => {
+    const g = new THREE.LatheGeometry(V2([[0.252, 0], [0.245, 0.06], [0.215, 0.19], [0.172, 0.32], [0.13, 0.44], [0.09, 0.55], [0.055, 0.65], [0.026, 0.73], [0, 0.78]]), 28), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), s = Math.max(0, y - 0.22); p.setZ(i, p.getZ(i) - 1.05 * s * s); p.setY(i, y - 0.75 * s * s * s); }
+    g.computeVertexNormals(); return twoSided(g).rotateX(-0.2).translate(0, 1.2, 0.08);
+  })();
+  const band = new THREE.TorusGeometry(0.248, 0.03, 8, 30).rotateX(Math.PI / 2).rotateX(-0.2).translate(0, 1.205, 0.08);
+  const horns = merge([-1, 1].map(m => sweep([[m * 0.16, 1.28, 0.05], [m * 0.22, 1.34, 0.045], [m * 0.27, 1.41, 0.02]], [0.034, 0.022, 0.004], 8, 2)));
+  // arms: long and skinny, bandaged forearms, three claws
+  const pad = m => twoSided(new THREE.SphereGeometry(0.1, 14, 8, 0, TAU, 0, Math.PI * 0.55).scale(1, 0.8, 1.05).rotateZ(-m * 0.35).translate(m * 0.02, 0.0, 0));
+  const arm = m => tint(merge([sweep([[m * 0.005, 0.02, 0], [m * 0.04, -0.15, 0.02], [m * 0.07, -0.32, 0.05], [m * 0.07, -0.48, 0.07]], [0.055, 0.042, 0.036, 0.042], 10, 3), ellip(0.042, m * 0.068, -0.31, 0.04, 1, 1, 1, 10, 8), ellip(0.07, m * 0.07, -0.54, 0.08, 0.9, 1.1, 0.8, 12, 10),
+    ...[-1, 0, 1].map(f => sweep([[m * 0.07 + f * 0.03, -0.58, 0.1], [m * 0.07 + f * 0.035, -0.66, 0.12], [m * 0.07 + f * 0.035, -0.7, 0.1]], [0.022, 0.016, 0.004], 6, 2))]));
+  const wraps = m => merge([-0.37, -0.415, -0.46].map((y, i) => new THREE.CylinderGeometry(0.052, 0.054, 0.042, 10).rotateZ(m * 0.04).rotateX(0.1 + (i % 2) * 0.18).translate(m * 0.07, y, 0.06 + (y + 0.37) * -0.1)));
+  // legs: skinny with knobbly knees, sandals with three toes
+  const leg = tint(merge([sweep([[0, 0.02, 0], [0, -0.12, 0.015], [0, -0.22, 0]], [0.068, 0.05, 0.052], 10, 3), ellip(0.055, 0, -0.1, 0.03, 1, 1, 1, 10, 8), ellip(0.1, 0, -0.275, 0.09, 0.85, 0.45, 1.7, 14, 10),
+    ...[-0.045, 0, 0.045].map(x => ellip(0.032, x, -0.29, 0.25, 1, 0.75, 1.15, 8, 6))]));
+  const sole = merge([ellip(0.11, 0, -0.313, 0.1, 0.95, 0.12, 1.85, 14, 6), new THREE.TorusGeometry(0.078, 0.012, 6, 16).rotateX(Math.PI / 2).translate(0, -0.27, 0.13)]);
+  const wrap = new THREE.CylinderGeometry(0.058, 0.062, 0.05, 10).translate(0, -0.2, 0);
   const leaves = [], o = new THREE.Object3D();
   for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) {
     const a = (k / 6 - 0.5) * 3.3 + (r % 2) * 0.22, y = 0.92 - r * 0.17, rad = (r === 0 ? 0.28 : r === 1 ? 0.35 : 0.4) + 0.04, cell = (r + k) % 4;
     const g = new THREE.PlaneGeometry(0.24, 0.36); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5 + (cell % 2) * 0.5, uv.getY(i) * 0.5 + (cell < 2 ? 0.5 : 0));
     o.position.set(Math.sin(a) * rad, y - 0.1, -Math.cos(a) * rad + 0.08); o.lookAt(Math.sin(a) * 2, y - 0.7, -Math.cos(a) * 2 + 0.08); o.updateMatrix(); g.applyMatrix4(o.matrix); leaves.push(g);
   }
-  return { tunic, skirt, belt, pouch, neck, head, lids, nose, earL: ear(-1), earR: ear(1), earInL: ear(-1, true), earInR: ear(1, true), eyes, pupils, mouth, fangs, hood, sleeveL: sleeve(-1), sleeveR: sleeve(1), armL: arm(-1), armR: arm(1), leg, wrap,
+  // parts that share a material are merged, so each goblin costs few draw calls (the village and a party can show a dozen)
+  const ix = g => { if (!g.index) { const n = g.attributes.position.count, a = new Uint32Array(n); for (let i = 0; i < n; i++) a[i] = i; g.setIndex(new THREE.BufferAttribute(a, 1)); } return g; };
+  return { skin: merge([torso, neck, head, nose, lids, ix(ear(-1)), ix(ear(1))]), dark: merge([navel, nostrils, mouth]), cloth: merge([vest, loin]), strap: merge([belt, band]), bone: merge([buckle, horns]), inner: merge([earIn(-1), earIn(1)]),
+    eyes, pupils, teeth, goatee, hat: hatG, padL: pad(-1), padR: pad(1), armL: arm(-1), armR: arm(1), wrapsL: wraps(-1), wrapsR: wraps(1), leg, shoe: merge([sole, wrap]),
     cloak: merge(leaves), stick: new THREE.CylinderGeometry(0.03, 0.035, 0.62, 7).translate(0, 0.2, 0), wrapT: new THREE.CylinderGeometry(0.05, 0.045, 0.14, 8).translate(0, 0.5, 0) };
 })();
+const VEST = 0x6e4a2c;
 const gM = {
-  skin: std({ color: 0x93b45a, map: TSKIN, roughness: 0.62 }), inner: std({ color: 0x7a4a3c, roughness: 0.7 }), dark: std({ color: 0x120806, roughness: 0.5 }),
-  eye: std({ color: 0xe2c43a, roughness: 0.2, emissive: 0xc09010, emissiveIntensity: 0.55 }), pupil: std({ color: 0x050403, roughness: 0.15 }), ivory: std({ color: 0xe8dcc0, roughness: 0.4 }),
-  leather: std({ color: 0x3a2618, roughness: 0.62 }), wood: std({ map: BARK.map, color: 0x8a6a4a }), char: std({ color: 0x1a120c, roughness: 1, emissive: 0xff5010, emissiveIntensity: 0.6 }),
+  skin: std({ color: 0xffffff, map: TSKIN, roughness: 0.5, vertexColors: true }), inner: std({ color: 0xd4c48e, roughness: 0.7 }), dark: std({ color: 0x1a0c10, roughness: 0.5 }),
+  eye: std({ color: 0xe8d63a, roughness: 0.2, emissive: 0xc0a010, emissiveIntensity: 0.6 }), pupil: std({ color: 0x050403, roughness: 0.15 }), ivory: std({ color: 0xd9d6a8, roughness: 0.4 }),
+  horn: std({ color: 0xc8c88a, roughness: 0.5 }), cloth: std({ color: 0xcfc2a2, map: FELT.map, roughness: 1 }), beard: std({ color: 0xb9b2a2, map: HAIR.map, normalMap: HAIR.normal, roughness: 1 }),
+  leather: std({ color: 0x3e2a1a, roughness: 0.6 }), wood: std({ map: BARK.map, color: 0x8a6a4a }), char: std({ color: 0x1a120c, roughness: 1, emissive: 0xff5010, emissiveIntensity: 0.6 }),
   leaf: std({ map: LEAVES, color: 0xa8d070, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 })
 };
-function makeGnome(hat) {   // the name stays from v1 so the gameplay code is unchanged; it builds a goblin
+function makeGnome(hat) {   // the name stays from v1 so the gameplay code is unchanged; it builds a goblin-gnome
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const tunicM = std({ color: 0x75603f, map: FELT.map, normalMap: FELT.normal, roughness: 1 }), hatM = std({ color: hat, map: FELT.map, normalMap: FELT.normal, roughness: 0.95 });
-  body.add(mk(GN.tunic, tunicM), mk(GN.skirt, tunicM), mk(GN.belt, gM.leather), mk(GN.pouch, gM.leather), mk(GN.neck, gM.skin), mk(GN.head, gM.skin), mk(GN.lids, gM.skin), mk(GN.nose, gM.skin), mk(GN.earL, gM.skin), mk(GN.earR, gM.skin),
-    mk(GN.earInL, gM.inner), mk(GN.earInR, gM.inner), mk(GN.eyes, gM.eye), mk(GN.pupils, gM.pupil), mk(GN.mouth, gM.dark), mk(GN.fangs, gM.ivory), mk(GN.hood, hatM));
+  const tunicM = std({ color: VEST, map: FELT.map, normalMap: FELT.normal, roughness: 0.8 }), hatM = std({ color: hat, map: FELT.map, normalMap: FELT.normal, roughness: 0.95 });
+  body.add(mk(GN.skin, gM.skin), mk(GN.dark, gM.dark), mk(GN.cloth, tunicM), mk(GN.strap, gM.leather), mk(GN.bone, gM.horn), mk(GN.inner, gM.inner),
+    mk(GN.eyes, gM.eye), mk(GN.pupils, gM.pupil), mk(GN.teeth, gM.ivory), mk(GN.goatee, gM.beard), mk(GN.hat, hatM));
   const cloak = mk(GN.cloak, gM.leaf); cloak.visible = false; body.add(cloak);
   const limb = (x, y, z, parts) => { const p = new THREE.Group(); p.position.set(x, y, z); for (const [geo, mat] of parts) p.add(mk(geo, mat)); return p; };
-  const armL = limb(-0.34, 0.8, 0.07, [[GN.sleeveL, tunicM], [GN.armL, gM.skin]]), armR = limb(0.34, 0.8, 0.07, [[GN.sleeveR, tunicM], [GN.armR, gM.skin]]); body.add(armL, armR);
-  const legL = limb(-0.14, 0.32, 0, [[GN.leg, gM.skin], [GN.wrap, gM.leather]]), legR = limb(0.14, 0.32, 0, [[GN.leg, gM.skin], [GN.wrap, gM.leather]]); g.add(legL, legR);
+  const armL = limb(-0.33, 0.8, 0.06, [[GN.padL, tunicM], [GN.armL, gM.skin], [GN.wrapsL, gM.cloth]]), armR = limb(0.33, 0.8, 0.06, [[GN.padR, tunicM], [GN.armR, gM.skin], [GN.wrapsR, gM.cloth]]); body.add(armL, armR);
+  const legL = limb(-0.13, 0.32, 0, [[GN.leg, gM.skin], [GN.shoe, gM.leather]]), legR = limb(0.13, 0.32, 0, [[GN.leg, gM.skin], [GN.shoe, gM.leather]]); g.add(legL, legR);
   const torch = new THREE.Group(); torch.position.set(0.07, -0.56, 0.08); torch.rotation.x = 1.15; torch.add(mk(GN.stick, gM.wood), mk(GN.wrapT, gM.char));
   const flame = makeFlame(0.3, 0.62, 3.2); flame.position.y = 0.58; torch.add(flame); torch.visible = false; armR.add(torch);
   g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.castShadow = o.receiveShadow = true; });
   g.userData = { body, armL, armR, legL, legR, torch, flame, tunicM, hatM, cloak };
   return g;
 }
-function setCloak(g, on) { g.userData.tunicM.color.setHex(on ? 0x5a7a3c : 0x75603f); g.userData.cloak.visible = !!on; }
+function setCloak(g, on) { g.userData.tunicM.color.setHex(on ? 0x5a7a3c : VEST); g.userData.cloak.visible = !!on; }
 function animGnome(g, speed, t, crouch, torchOn) {
   const u = g.userData, m = clamp(speed / 5, 0, 1.4), sw = Math.sin(t * (7 + m * 4)) * 0.9 * Math.min(1, m);
   u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.7; u.armR.rotation.x = torchOn ? -0.9 : sw * 0.7;
