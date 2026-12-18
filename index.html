@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gloamwood</title>
+<meta name="claude:search" content="Gloamwood is a 3D co-op survival game played in the browser. You are a small goblin in a giant dark pine forest: gather twigs, moss and mushrooms, craft a torch, build a camp with a fire, and sneak past towering mossy trolls that hunt at night. Realistic dark fantasy look with misty light shafts, soft shadows, glowing fire and an over-the-shoulder camera for touch or keyboard. Also: goblin survival, tiny-person survival crafting, troll stealth game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#efe6cf;--dim:#a99f86;--bg:#070a08;--panel:rgba(12,15,12,.6);--line:rgba(239,230,207,.15);--amber:#ffb347;--red:#e0503f;--green:#8fc25a;--title:'IM Fell English SC',Georgia,serif;--body:'Alegreya Sans',system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--body);user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+button:disabled{opacity:.4}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three-gloam.min.js","three/addons/postprocessing/EffectComposer.js":"./vendor/three-gloam.min.js","three/addons/postprocessing/RenderPass.js":"./vendor/three-gloam.min.js","three/addons/postprocessing/UnrealBloomPass.js":"./vendor/three-gloam.min.js","three/addons/postprocessing/OutputPass.js":"./vendor/three-gloam.min.js","three/addons/postprocessing/ShaderPass.js":"./vendor/three-gloam.min.js","three/addons/utils/BufferGeometryUtils.js":"./vendor/three-gloam.min.js"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(0,0,0,.55) 100%)}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(160,20,10,0);transition:box-shadow .3s}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s;display:flex;align-items:center;justify-content:center;font-size:22px;text-align:center;padding:24px;font-family:var(--title)}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#hud>*{pointer-events:auto}
+#bars{position:absolute;left:14px;top:6px;width:112px;pointer-events:none}
+.bar{height:4px;background:rgba(0,0,0,.45);border-radius:2px;margin-top:13px;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+.bar i{display:block;height:100%;width:100%;border-radius:2px;transition:width .25s linear}
+.bar span{position:absolute;left:0;bottom:5px;font-size:10px;line-height:1;letter-spacing:.03em;color:var(--dim)}
+#bHp i{background:linear-gradient(90deg,#8e2a22,#e0503f)}#bFood i{background:linear-gradient(90deg,#8a6420,#d9a845)}#bWarm i{background:linear-gradient(90deg,#9a4416,#f08a3a)}#bStam i{background:linear-gradient(90deg,#4e7a2a,#9acb5c)}
+#top{position:absolute;right:14px;top:50px;text-align:right;font-size:12px;pointer-events:none;white-space:nowrap;color:var(--ink)}
+#eye{margin:5px 0 0 auto;width:84px;height:3px;border-radius:2px;background:rgba(0,0,0,.5);overflow:hidden}
+#eye i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+#eyeL{font-size:11px;margin-top:3px;color:var(--dim)}
+#tr{position:absolute;right:12px;top:10px;display:flex;gap:6px;align-items:center}
+#tr button{padding:6px 13px;font-size:13px;border-radius:999px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#who{font-size:12px;color:var(--dim)}
+#inv{position:absolute;left:12px;top:72px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.chip{display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;font-size:12px;border:0;border-radius:999px;background:rgba(8,10,8,.42)}
+.chip b{width:8px;height:8px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.chip em{margin-left:4px;font-style:normal;font-variant-numeric:tabular-nums;font-weight:700}
+#msg{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);width:min(88vw,430px);text-align:center;pointer-events:none}
+#prompt{font-size:16px;font-weight:500;color:var(--amber);min-height:20px}
+#hint{font-size:13px;color:var(--ink);opacity:.82;margin-top:4px}
+#toast{position:absolute;left:50%;top:34%;transform:translateX(-50%);background:rgba(10,12,10,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:9px 16px;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;max-width:86vw}
+#btns{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:repeat(2,56px);gap:8px}
+#btns button{height:56px;font-size:12px;border-radius:50%;background:rgba(12,15,12,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#btns button.on{background:rgba(255,179,71,.3);border-color:var(--amber)}
+#bUse{grid-column:span 2;border-radius:16px!important;height:44px!important;font-size:14px!important;font-weight:500}
+#joy{position:absolute;width:104px;height:104px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.2);display:none;pointer-events:none}
+#joy i{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(239,230,207,.32)}
+#buildbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px}
+#buildbar button{padding:12px 13px;font-size:14px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media (pointer:fine){#btns{display:none}}
+</style>
+<div id="shade" class="hide"></div>
+<div id="vig"></div>
+<div id="hud" class="hide">
+  <div id="bars">
+    <div class="bar" id="bHp"><i></i><span>Health</span></div>
+    <div class="bar" id="bFood"><i></i><span>Food</span></div>
+    <div class="bar" id="bWarm"><i></i><span>Warmth</span></div>
+    <div class="bar" id="bStam"><i></i><span>Stamina</span></div>
+  </div>
+  <div id="top"><div id="clock">Day 1</div><div id="eye"><i></i></div><div id="eyeL">unseen</div></div>
+  <div id="tr"><span id="who"></span><button id="bCraft">Craft</button><button id="bMenu">Menu</button></div>
+  <div id="inv"></div>
+  <div id="msg"><div id="prompt"></div><div id="hint"></div></div>
+  <div id="toast"></div>
+  <div id="joy"><i></i></div>
+  <div id="btns">
+    <button id="bUse">Use</button>
+    <button id="bTorch">Torch</button><button id="bThrow">Throw</button>
+    <button id="bSneak">Sneak</button><button id="bJump">Jump</button>
+  </div>
+  <div id="buildbar" class="hide">
+    <button id="bRot">Rotate</button><button id="bPlace">Place</button><button id="bRemove">Remove</button><button id="bDone">Done</button>
+  </div>
+</div>
+<div id="fade"></div>
+
+<style>
+.overlay{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(5,8,6,.35),rgba(3,5,4,.82));display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.card{background:rgba(12,15,12,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(94vw,440px);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1{margin:0 0 2px;font-family:var(--title);font-size:44px;line-height:1.05;font-weight:normal;color:var(--amber);text-shadow:0 0 24px rgba(255,150,50,.35)}
+.card h2{margin:16px 0 6px;font-size:14px;color:var(--dim);font-weight:500}
+.card p{margin:6px 0;font-size:14px;line-height:1.5;color:var(--ink)}
+.card .small{font-size:13px;color:var(--dim)}
+#name{width:100%;padding:10px;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:8px;user-select:text;-webkit-user-select:text}
+#hats{display:flex;gap:10px;margin-top:8px}
+#hats button{width:38px;height:38px;border-radius:50%;border:2px solid transparent}
+#hats button.sel{border-color:var(--ink)}
+.big{width:100%;padding:14px;font-size:18px;margin-top:14px;background:rgba(255,179,71,.2);border-color:var(--amber);font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{padding:10px 0;font-size:14px;min-height:44px}
+.seg button.sel{border-color:var(--amber);background:rgba(255,179,71,.18)}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.row div{flex:1;font-size:15px}
+.row small{display:block;color:var(--dim);font-size:13px}
+.row button{padding:9px 12px;font-size:14px;min-width:74px;min-height:40px}
+.close{float:right;padding:6px 12px;font-size:14px}
+.pbtn{display:flex;gap:6px;margin:8px 0}
+.pbtn button{flex:1;min-height:44px;padding:10px 8px;font-size:15px}
+#pMake,#pJoin{background:rgba(255,179,71,.14);border-color:rgba(255,179,71,.55)}
+#pCode{flex:1;width:0;padding:8px;font:700 20px var(--body);letter-spacing:4px;text-align:center;text-transform:uppercase;color:var(--ink);background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:8px;user-select:text;-webkit-user-select:text}
+#pCode::placeholder{color:var(--dim);letter-spacing:3px;font-weight:500}
+#pName{font-size:15px}
+#pName b{font-size:22px;letter-spacing:3px;color:var(--amber);font-weight:700}
+#pMsg.err{color:#ff9a86}
+</style>
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>Gloamwood</h1>
+    <p class="small">You are a goblin the size of an acorn. The trolls are the size of a house.</p>
+    <h2>Your goblin</h2>
+    <input id="name" maxlength="12" placeholder="Name" autocomplete="off">
+    <div id="hats"></div>
+    <button id="go" class="big" disabled>Growing the forest…</button>
+    <h2>Play with friends</h2>
+    <p class="small" id="coopNote">Everyone who has this page open at the same time shares one forest. Invite friends to the page and they appear as goblins. <span id="netS">Connecting…</span></p>
+    <div id="party" class="hide">
+      <div id="pPick">
+        <p class="small">Make a party and send your friends the code, or type a friend's code. Everyone in a party shares one forest.</p>
+        <div class="pbtn"><button id="pMake">Make a Party</button><button id="pQuick">Quick Match</button></div>
+        <div class="pbtn"><input id="pCode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Party code"><button id="pJoin">Join</button></div>
+      </div>
+      <div id="pIn" class="hide"><p id="pName"></p><div class="pbtn"><button id="pCopy">Copy invite link</button><button id="pLeave">Leave party</button></div></div>
+      <p class="small" id="pMsg" role="status"></p>
+    </div>
+    <claude-share></claude-share>
+    <h2>Graphics</h2>
+    <div id="gfx" class="seg"><button data-q="auto">Auto</button><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p class="small" id="gfxNote"></p>
+    <h2>How to survive</h2>
+    <p>Gather twigs, pebbles, moss, mushrooms and amber resin. Craft a torch before dark. Build a campfire: trolls will not step near fire.</p>
+    <p>Trolls see you from far away. Sneak in tall grass, ferns or under mushroom caps to vanish. Tree trunks block their sight.</p>
+    <p class="small" id="ctl"></p>
+  </div>
+</div>
+<div id="craft" class="overlay hide">
+  <div class="card">
+    <button class="close" id="craftX">Close</button>
+    <h1 style="font-size:28px">Craft &amp; build</h1>
+    <div id="craftList"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const TAU = Math.PI * 2;
+function lerpAngle(a, b, t) { const d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI; return a + d * clamp(t, 0, 1); }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = mulberry32(90210);              // world seed: every player builds the same forest
+const rr = (a, b) => a + R() * (b - a);
+const num = (v, d = 0) => Number.isFinite(v) ? v : d;
+
+const WORLD_R = 165;
+const DAY_LEN = 420;                      // seconds for a full day
+const NIGHT_AT = 0.62;                    // phase where night begins
+function H(x, z) { return Math.sin(x * 0.023) * 2.6 + Math.cos(z * 0.019) * 2.6 + Math.sin((x + z) * 0.057) * 1.1 + Math.sin(x * 0.13 + 1.3) * Math.cos(z * 0.11) * 0.45; }
+
+/* ---------- extra randomness and noise for the graphics (never touches the world seed R) ---------- */
+const RL = mulberry32(31337);             // fallen logs and saplings: they collide, so every player must build the same ones
+const RD = mulberry32(4471);              // purely visual dressing
+const rd = (a, b) => a + RD() * (b - a);
+function hash2(x, y) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function hash3(x, y, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+const fade = t => t * t * (3 - 2 * t);
+function vnoise2(x, y) { const xi = Math.floor(x), yi = Math.floor(y), u = fade(x - xi), v = fade(y - yi); return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v); }
+function vnoise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), u = fade(x - xi), v = fade(y - yi), w = fade(z - zi);
+  const a = lerp(lerp(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), lerp(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v);
+  const b = lerp(lerp(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), lerp(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v);
+  return lerp(a, b, w);
+}
+function fbm3(x, y, z, o = 4) { let s = 0, a = 0.5, f = 1, t = 0; for (let i = 0; i < o; i++) { s += a * vnoise3(x * f + i * 17.3, y * f, z * f - i * 9.1); t += a; a *= 0.5; f *= 2.03; } return s / t; }
+const hum = (x, z) => (vnoise2(x * 0.16 + 40, z * 0.16) - 0.5) * 0.75 + (vnoise2(x * 0.47, z * 0.47 + 13) - 0.5) * 0.25;   // visual hummocks only; gameplay still uses H
+const GY = (x, z) => H(x, z) + hum(x, z);
+
+/* ---------- renderer and quality tiers ---------- */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f0c);
+scene.fog = new THREE.FogExp2(0x2f3b2f, 0.006);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+const TIERS = {
+  low: { name: 'Low', pr: 1, shadow: 0, post: false, msaa: 0, grass: 0.38, decor: 0.45, bloom: 0, fx: false },
+  medium: { name: 'Medium', pr: 1.25, shadow: 1024, post: true, msaa: 0, grass: 0.66, decor: 0.75, bloom: 0.5, fx: true },
+  high: { name: 'High', pr: TOUCH ? 1.75 : 2, shadow: 2048, post: true, msaa: 4, grass: 1, decor: 1, bloom: 1, fx: true }
+};
+let gfxPref = 'auto'; try { gfxPref = localStorage.getItem('gloamwood-gfx') || 'auto'; } catch { }
+if (gfxPref !== 'auto' && !TIERS[gfxPref]) gfxPref = 'auto';
+let tier = gfxPref === 'auto' ? (TOUCH ? 'medium' : 'high') : gfxPref;
+const TS = TOUCH ? 384 : 512;             // size of the big procedural textures
+const U = { time: { value: 0 }, sunDir: { value: new THREE.Vector3(0.5, 0.6, 0.3).normalize() }, scatter: { value: new THREE.Color(0) }, hfog: { value: 0.011 }, hfall: { value: 0.11 }, px: { value: 400 } };
+const uTime = U.time;
+let composer = null, bloomPass = null, gradePass = null;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); if (composer) composer.setSize(w, h);
+  camera.aspect = w / h; camera.fov = h > w ? 72 : 60; camera.updateProjectionMatrix();
+  U.px.value = h * renderer.getPixelRatio() * 0.5 / Math.tan(camera.fov * Math.PI / 360);
+  if (gradePass) gradePass.uniforms.uRes.value.set(w, h);
+}
+addEventListener('resize', () => resize());
+
+/* ---------- lights ---------- */
+const hemi = new THREE.HemisphereLight(0xb8c8b0, 0x3a2e1e, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffdcaa, 3); scene.add(sun, sun.target);
+{ const c = sun.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 900; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.5; }
+const firePool = [];
+for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff8a34, 0, 44, 1.6); scene.add(l); firePool.push(l); }
+
+const dummy = new THREE.Object3D();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const std = o => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0 }, o));
+const lam = (color, extra) => std(Object.assign({ color }, extra));
+const mk = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+
+/* ---------- procedural textures: tileable canvases with derived normal maps ---------- */
+const cnv = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function toTex(cv, srgb = true, clampUV = false) { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (!clampUV) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; return t; }
+function noiseTile(n, period, oct, seed) {
+  const out = new Float32Array(n * n); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) {
+    const p = period << o, tab = new Float32Array(p * p), sc = p / n;
+    for (let i = 0; i < p * p; i++) tab[i] = hash3(i, o, seed);
+    for (let y = 0; y < n; y++) {
+      const fy = y * sc, yi = fy | 0, v = fade(fy - yi), r0 = (yi % p) * p, r1 = ((yi + 1) % p) * p;
+      for (let x = 0; x < n; x++) { const fx = x * sc, xi = fx | 0, u = fade(fx - xi), c0 = xi % p, c1 = (xi + 1) % p, a = tab[r0 + c0], b = tab[r0 + c1], c = tab[r1 + c0], d = tab[r1 + c1]; out[y * n + x] += amp * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v); }
+    }
+    tot += amp; amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= tot;
+  return out;
+}
+function worley(n, cx, cy, seed) {
+  const pts = new Float32Array(cx * cy * 2); for (let i = 0; i < cx * cy; i++) { pts[i * 2] = hash3(i, 1, seed); pts[i * 2 + 1] = hash3(i, 2, seed); }
+  const f1 = new Float32Array(n * n), f2 = new Float32Array(n * n), id = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) {
+    const gy = y / n * cy, jy = Math.floor(gy);
+    for (let x = 0; x < n; x++) {
+      const gx = x / n * cx, ix = Math.floor(gx); let d1 = 9, d2 = 9, k1 = 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const ci = ix + ox, cj = jy + oy, k = ((((cj % cy) + cy) % cy) * cx + (((ci % cx) + cx) % cx)) * 2, d = Math.hypot(ci + pts[k] - gx, cj + pts[k + 1] - gy); if (d < d1) { d2 = d1; d1 = d; k1 = k; } else if (d < d2) d2 = d; }
+      f1[y * n + x] = d1; f2[y * n + x] = d2; id[y * n + x] = hash3(k1, 3, seed);
+    }
+  }
+  return [f1, f2, id];
+}
+function paint(n, fn, m = n) { const cv = cnv(n, m), x = cv.getContext('2d'), img = x.createImageData(n, m), d = img.data, o = [0, 0, 0, 1]; for (let i = 0; i < n * m; i++) { o[3] = 1; fn(i, i % n, (i / n) | 0, o); d[i * 4] = o[0] * 255; d[i * 4 + 1] = o[1] * 255; d[i * 4 + 2] = o[2] * 255; d[i * 4 + 3] = o[3] * 255; } x.putImageData(img, 0, 0); return cv; }
+function lum(cv) { const n = cv.width, m = cv.height, d = cv.getContext('2d').getImageData(0, 0, n, m).data, h = new Float32Array(n * m); for (let i = 0; i < n * m; i++) h[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.55 + d[i * 4 + 2] * 0.15) / 255; return h; }
+function normalTex(h, n, s) {
+  const cv = cnv(n), x = cv.getContext('2d'), img = x.createImageData(n, n), d = img.data;
+  for (let y = 0; y < n; y++) for (let xx = 0; xx < n; xx++) {
+    const nx = (h[y * n + (xx + n - 1) % n] - h[y * n + (xx + 1) % n]) * s, ny = (h[((y + 1) % n) * n + xx] - h[((y + n - 1) % n) * n + xx]) * s, l = Math.hypot(nx, ny, 1), i = (y * n + xx) * 4;
+    d[i] = (nx / l * 0.5 + 0.5) * 255; d[i + 1] = (ny / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  }
+  x.putImageData(img, 0, 0); return toTex(cv, false);
+}
+const rgb = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+function wrapDraw(n, x, y, pad, fn) { const xs = [0], ys = [0]; if (x < pad) xs.push(n); if (x > n - pad) xs.push(-n); if (y < pad) ys.push(n); if (y > n - pad) ys.push(-n); for (const a of xs) for (const b of ys) fn(a, b); }
+const glowTex = (() => { const cv = cnv(64), x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+
+// reddish pine bark: tall plates split by deep dark fissures, grey flaky crust on top
+const BARK = (() => {
+  const n = TS, [f1, f2, id] = worley(n, 10, 3, 3), big = noiseTile(n, 4, 5, 11), fine = noiseTile(n, 48, 3, 12), str = noiseTile(n, 64, 2, 13), h = new Float32Array(n * n), E = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) {
+    const y = ((i / n) | 0) / n, e = sstep(0.015, 0.16 + big[i] * 0.1, f2[i] - f1[i]), lay = 0.5 + 0.5 * Math.sin((y * 34 + id[i] * 7 + fine[i] * 1.6) * TAU);
+    E[i] = e; h[i] = e * (0.55 + 0.25 * big[i] + 0.12 * lay + 0.08 * fine[i]) + str[i] * 0.04;
+  }
+  const map = paint(n, (i, x, y, o) => {
+    const e = E[i], p = id[i], grey = sstep(0.55, 0.95, p * 0.7 + big[i] * 0.5) * 0.7, fl = sstep(0.6, 0.8, fine[i] * 0.7 + p * 0.4) * e, v = (0.72 + fine[i] * 0.45) * (0.82 + p * 0.3) * (0.92 + h[i] * 0.2);
+    const r = lerp(0.46, 0.36, grey), g = lerp(0.2, 0.29, grey), b = lerp(0.11, 0.24, grey);
+    o[0] = lerp(0.05, lerp(r, 0.55, fl * 0.5) * v, e); o[1] = lerp(0.028, lerp(g, 0.42, fl * 0.5) * v, e); o[2] = lerp(0.018, lerp(b, 0.32, fl * 0.5) * v, e);
+  });
+  return { map: toTex(map), normal: normalTex(h, n, 7) };
+})();
+// cushion moss: clumps with yellow tips
+const MOSS = (() => {
+  const n = TS, a = noiseTile(n, 8, 5, 21), b = noiseTile(n, 64, 2, 22), h = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) h[i] = sstep(0.35, 0.7, a[i]) * 0.65 + b[i] * 0.35;
+  const map = paint(n, (i, x, y, o) => { const v = h[i], t = sstep(0.72, 0.95, v); o[0] = lerp(0.04 + v * 0.13, 0.36, t); o[1] = lerp(0.06 + v * 0.2, 0.4, t); o[2] = lerp(0.02 + v * 0.04, 0.1, t); });
+  return { map: toTex(map), normal: normalTex(h, n, 6) };
+})();
+// forest floor: dark soil under a mat of pine needles, a few leaves and twigs
+const LITTER = (() => {
+  const n = TS, k = n / 512, rnd = mulberry32(77), soil = noiseTile(n, 8, 5, 31);
+  const cv = paint(n, (i, x, y, o) => { const s = soil[i]; o[0] = 0.07 + s * 0.09; o[1] = 0.05 + s * 0.06; o[2] = 0.035 + s * 0.04; });
+  const hc = paint(n, (i, x, y, o) => { o[0] = o[1] = o[2] = soil[i] * 0.25; });
+  const c = cv.getContext('2d'), hx = hc.getContext('2d'); c.lineCap = hx.lineCap = 'round';
+  const line = (x0, y0, a, L, w, col, hv) => { const dx = Math.cos(a) * L, dy = Math.sin(a) * L; c.strokeStyle = col; hx.strokeStyle = hv; c.lineWidth = hx.lineWidth = w; wrapDraw(n, x0, y0, L + 2, (ox, oy) => { for (const g of [c, hx]) { g.beginPath(); g.moveTo(x0 + ox, y0 + oy); g.lineTo(x0 + ox + dx, y0 + oy + dy); g.stroke(); } }); };
+  const cols = [[107, 61, 30], [122, 74, 36], [140, 90, 43], [90, 52, 24], [155, 106, 53], [74, 44, 22], [168, 116, 60]];
+  for (let i = 0; i < 1500; i++) { const g = 40 + i / 1500 * 180, cl = cols[(rnd() * cols.length) | 0], t = 0.75 + rnd() * 0.35; line(rnd() * n, rnd() * n, rnd() * TAU, (14 + rnd() * 26) * k, (1.1 + rnd() * 1.3) * k, rgb(cl[0] * t, cl[1] * t, cl[2] * t), rgb(g, g, g)); }
+  for (let i = 0; i < 26; i++) {
+    const x0 = rnd() * n, y0 = rnd() * n, a = rnd() * TAU, s = (7 + rnd() * 6) * k, cl = cols[(rnd() * cols.length) | 0];
+    wrapDraw(n, x0, y0, s * 2.5, (ox, oy) => { for (const [g, col] of [[c, rgb(cl[0] * 0.8, cl[1] * 0.75, cl[2] * 0.6)], [hx, '#fff']]) { g.save(); g.translate(x0 + ox, y0 + oy); g.rotate(a); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, s * 2.2, s, 0, 0, TAU); g.fill(); g.restore(); } });
+  }
+  for (let i = 0; i < 10; i++) line(rnd() * n, rnd() * n, rnd() * TAU, (40 + rnd() * 60) * k, (3 + rnd() * 3) * k, '#3e2a1a', '#ffffff');
+  return { map: toTex(cv), normal: normalTex(lum(hc), n, 4) };
+})();
+// lichen-spotted rock, used as a triplanar detail layer
+const ROCK = (() => {
+  const n = 256, a = noiseTile(n, 4, 6, 41), [f1, f2] = worley(n, 4, 4, 42), lc = noiseTile(n, 12, 3, 43), gr = noiseTile(n, 64, 2, 44), cm = noiseTile(n, 8, 3, 45);
+  return toTex(paint(n, (i, x, y, o) => { const cr = 1 - (1 - sstep(0, 0.03, f2[i] - f1[i])) * 0.4 * sstep(0.5, 0.65, cm[i]), v = (0.3 + a[i] * 0.38 + (gr[i] - 0.5) * 0.16) * cr, l = sstep(0.62, 0.74, lc[i] + (gr[i] - 0.5) * 0.3) * 0.55; o[0] = lerp(v, 0.56, l); o[1] = lerp(v * 0.99, 0.58, l); o[2] = lerp(v * 0.92, 0.36, l); }));
+})();
+// troll hide: warty, stony
+const TSKIN = (() => {
+  const n = 256, [f1] = worley(n, 9, 9, 51), a = noiseTile(n, 4, 5, 52), b = noiseTile(n, 32, 3, 53);
+  return toTex(paint(n, (i, x, y, o) => { const w = (1 - Math.min(1, f1[i] * 1.6)) ** 2, v = 0.4 + a[i] * 0.35 + w * 0.28 - (1 - b[i]) * 0.1; o[0] = v * 1.03; o[1] = v; o[2] = v * 0.88; }));
+})();
+// grey macro noise (r: contrasty, g: finer, b: raw)
+const NOISE = (() => { const n = 256, a = noiseTile(n, 4, 5, 61), b = noiseTile(n, 16, 3, 62); return toTex(paint(n, (i, x, y, o) => { o[0] = sstep(0.25, 0.75, a[i]); o[1] = b[i]; o[2] = a[i]; }), false); })();
+const FELT = (() => { const n = 128, a = noiseTile(n, 32, 3, 71), b = noiseTile(n, 8, 3, 72), h = new Float32Array(n * n); for (let i = 0; i < n * n; i++) h[i] = a[i] * 0.7 + b[i] * 0.3; return { map: toTex(paint(n, (i, x, y, o) => { o[0] = o[1] = o[2] = 0.74 + h[i] * 0.32; })), normal: normalTex(h, n, 3) }; })();
+const HAIR = (() => {
+  const n = 128, rnd = mulberry32(81), cv = paint(n, (i, x, y, o) => { o[0] = o[1] = o[2] = 0.62; }), c = cv.getContext('2d'); c.lineCap = 'round';
+  for (let i = 0; i < 260; i++) { const x0 = rnd() * n, g = 150 + rnd() * 90, wob = (rnd() - 0.5) * 8; c.strokeStyle = rgb(g, g, g); c.lineWidth = 0.8 + rnd() * 1.6; c.beginPath(); for (const dx of [-n, 0, n]) { c.moveTo(x0 + dx, -4); c.bezierCurveTo(x0 + dx + wob, n * 0.33, x0 + dx - wob, n * 0.66, x0 + dx, n + 4); } c.stroke(); }
+  return { map: toTex(cv), normal: normalTex(lum(cv), n, 3) };
+})();
+const PLANK = (() => {
+  const n = 256, rows = 4, w = noiseTile(n, 4, 4, 91), f = noiseTile(n, 32, 2, 92), h = new Float32Array(n * n);
+  const cv = paint(n, (i, x, y, o) => {
+    const fr = y / n * rows, r = Math.floor(fr), yy = fr - r, sd = hash2(r, 7), j = (x / n + sd) % 1, grain = 0.5 + 0.5 * Math.sin((yy * 9 + w[i] * 5 + sd * 10) * TAU);
+    const gap = sstep(0, 0.06, yy) * sstep(1, 0.94, yy) * sstep(0, 0.012, j) * sstep(1, 0.988, j), v = (0.3 + grain * 0.12 + f[i] * 0.12 + sd * 0.12) * (0.25 + 0.75 * gap);
+    h[i] = gap * (0.6 + grain * 0.2 + f[i] * 0.2); o[0] = v * 1.25; o[1] = v * 0.85; o[2] = v * 0.55;
+  });
+  return { map: toTex(cv), normal: normalTex(h, n, 4) };
+})();
+// woven twig mat: horizontal withies weaving over and under vertical stakes
+const TWIG = (() => {
+  const n = 256, rows = 9, cols = 4, rh = n / rows, cw = n / cols, cv = cnv(n), c = cv.getContext('2d'), rnd = mulberry32(101);
+  c.fillStyle = '#120c07'; c.fillRect(0, 0, n, n);
+  const stake = (x, y0, y1) => { const g = c.createLinearGradient(x - 8, 0, x + 8, 0); g.addColorStop(0, '#24170c'); g.addColorStop(0.5, '#7a5634'); g.addColorStop(1, '#1e130a'); c.fillStyle = g; c.fillRect(x - 8, y0, 16, y1 - y0); };
+  for (let k = 0; k < cols; k++) stake(k * cw + cw / 2, 0, n);
+  for (let r = 0; r < rows; r++) { const y = r * rh + rh / 2, t = 0.8 + rnd() * 0.4, g = c.createLinearGradient(0, y - rh * 0.48, 0, y + rh * 0.48); g.addColorStop(0, '#1a1008'); g.addColorStop(0.35, rgb(150 * t, 106 * t, 62 * t)); g.addColorStop(0.62, rgb(108 * t, 72 * t, 40 * t)); g.addColorStop(1, '#140c06'); c.fillStyle = g; c.fillRect(0, y - rh * 0.46, n, rh * 0.92); }
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) if ((r + k) % 2) stake(k * cw + cw / 2, r * rh, (r + 1) * rh);
+  const nz = noiseTile(n, 32, 3, 102), d = c.getImageData(0, 0, n, n); for (let i = 0; i < n * n; i++) { const m = 0.75 + nz[i] * 0.5; d.data[i * 4] *= m; d.data[i * 4 + 1] *= m; d.data[i * 4 + 2] *= m; } c.putImageData(d, 0, 0);
+  return { map: toTex(cv), normal: normalTex(lum(cv), n, 5) };
+})();
+// moss thatch: overlapping rows of hanging strands, green and straw
+const THATCH = (() => {
+  const n = 256, rows = 6, rh = n / rows, cv = cnv(n), c = cv.getContext('2d'), rnd = mulberry32(111);
+  c.fillStyle = '#0f1408'; c.fillRect(0, 0, n, n); c.lineCap = 'round';
+  for (let r = rows; r >= 0; r--) {
+    const y0 = r * rh - rh * 0.15;
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * n, L = rh * (1.05 + rnd() * 0.35), m = rnd() < 0.6, t = 0.7 + rnd() * 0.5, col = m ? rgb(52 * t, 78 * t, 26 * t) : rgb(128 * t, 106 * t, 52 * t), sw = (rnd() - 0.5) * 7;
+      c.strokeStyle = col; c.lineWidth = 1.5 + rnd() * 2;
+      for (const oy of [0, -n]) for (const ox of [0, x < 10 ? n : x > n - 10 ? -n : 0]) { c.beginPath(); c.moveTo(x + ox, y0 + oy); c.quadraticCurveTo(x + ox + sw, y0 + oy + L * 0.5, x + ox + sw * 0.4, y0 + oy + L); c.stroke(); }
+    }
+    c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(0, y0, n, rh * 0.12); if (y0 < 0) c.fillRect(0, y0 + n, n, rh * 0.12);
+  }
+  return { map: toTex(cv), normal: normalTex(lum(cv), n, 4) };
+})();
+// alpha cards: grass tuft, fern frond, fallen leaves, pine branch, flower, bush leaves
+const GRASS = (() => {
+  const n = 256, cv = cnv(n), c = cv.getContext('2d'), rnd = mulberry32(121);
+  for (let i = 0; i < 46; i++) {
+    const back = i < 20, bx = n * (0.22 + rnd() * 0.56), top = n * (0.03 + rnd() * 0.45), lean = (rnd() - 0.5) * n * 0.5, w = n * (0.018 + rnd() * 0.02), t = back ? 0.55 + rnd() * 0.2 : 0.78 + rnd() * 0.22, hs = rnd();
+    const g = c.createLinearGradient(0, n, 0, top); g.addColorStop(0, rgb(40 * t, 48 * t, 20 * t)); g.addColorStop(0.45, rgb((150 + hs * 40) * t, (160 + hs * 10) * t, 70 * t)); g.addColorStop(1, rgb((225 + hs * 25) * t, 210 * t, 125 * t));
+    c.fillStyle = g; c.beginPath(); c.moveTo(bx - w, n); c.quadraticCurveTo(bx - w * 0.6 + lean * 0.3, (n + top) / 2, bx + lean, top); c.quadraticCurveTo(bx + w * 0.6 + lean * 0.3, (n + top) / 2, bx + w, n); c.closePath(); c.fill();
+  }
+  return toTex(cv, true, true);
+})();
+const FROND = (() => {
+  const w = 128, h = 512, cv = cnv(w, h), c = cv.getContext('2d'), rnd = mulberry32(131); c.lineCap = 'round';
+  for (let i = 0; i < 30; i++) {
+    const t = i / 30, y = h - 26 - t * (h - 44), L = w * 0.47 * Math.pow(Math.sin(Math.PI * (0.1 + t * 0.9)), 0.7) * (1 - t * 0.3), tn = 0.72 + rnd() * 0.3;
+    for (const s of [-1, 1]) {
+      c.save(); c.translate(w / 2, y); c.rotate(Math.atan2(-0.32, s));
+      c.fillStyle = rgb((58 + t * 50) * tn, (108 + t * 45) * tn, (28 + t * 10) * tn);
+      for (let j = 0; j < 6; j++) { c.beginPath(); c.ellipse(L * (j + 0.6) / 6.4, 0, L / 11, L * 0.085 * (1 - j / 8), 0, 0, TAU); c.fill(); }
+      c.strokeStyle = rgb(40 * tn, 70 * tn, 20 * tn); c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.9, 0); c.stroke(); c.restore();
+    }
+  }
+  c.strokeStyle = '#4a6a24'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(w / 2, h); c.lineTo(w / 2, 8); c.stroke();
+  return toTex(cv, true, true);
+})();
+const LEAVES = (() => {
+  const n = 256, cv = cnv(n), c = cv.getContext('2d'), cols = [[118, 64, 28], [160, 96, 36], [96, 74, 32], [70, 44, 22]];
+  for (let k = 0; k < 4; k++) {
+    const [r, g, b] = cols[k]; c.save(); c.translate((k % 2) * 128 + 64, ((k / 2) | 0) * 128 + 64); c.rotate(0.4 + k * 0.9);
+    c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, ser = k === 1 ? 1 + 0.12 * Math.sin(a * 14) : 1 + 0.03 * Math.sin(a * 30), x = Math.sin(a) * 25 * ser * (1 - 0.25 * Math.cos(a)), y = -Math.cos(a) * 52 * ser; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath();
+    const gr = c.createLinearGradient(-25, 0, 25, 0); gr.addColorStop(0, rgb(r * 0.7, g * 0.7, b * 0.7)); gr.addColorStop(0.5, rgb(r, g, b)); gr.addColorStop(1, rgb(r * 0.8, g * 0.8, b * 0.8)); c.fillStyle = gr; c.fill();
+    c.strokeStyle = rgb(r * 0.55, g * 0.5, b * 0.45); c.lineWidth = 2; c.beginPath(); c.moveTo(0, 58); c.lineTo(0, -50); c.stroke(); c.lineWidth = 1;
+    for (let j = -3; j <= 3; j++) { if (!j) continue; const y = j * 12; c.beginPath(); c.moveTo(0, y); c.lineTo(20, y - 12); c.moveTo(0, y); c.lineTo(-20, y - 12); c.stroke(); }
+    c.restore();
+  }
+  return toTex(cv, true, true);
+})();
+const NEEDLE = (() => {
+  const n = 256, cv = cnv(n), c = cv.getContext('2d'), rnd = mulberry32(141); c.lineCap = 'round';
+  const twig = (x0, y0, x1, y1, w) => { c.strokeStyle = '#3a2716'; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  const tufts = [];
+  const branch = (x0, y0, x1, y1, w) => { twig(x0, y0, x1, y1, w); for (let t = 0.1; t <= 1; t += 0.035) tufts.push([lerp(x0, x1, t), lerp(y0, y1, t), Math.atan2(y1 - y0, x1 - x0), Math.sin(t * Math.PI) * 0.6 + 0.4]); };
+  branch(0, n / 2, n * 0.97, n / 2 - 4, 5);
+  for (let i = 0; i < 7; i++) { const t = 0.15 + i * 0.11, x = n * t, s = i % 2 ? 1 : -1, L = n * (0.32 - t * 0.2); branch(x, n / 2, x + L * 0.75, n / 2 + s * L * 0.6, 2.5); }
+  for (const [x, y, a, e] of tufts) for (let k = 0; k < 7; k++) {
+    const s = k % 2 ? 1 : -1, an = a + s * (0.6 + rnd() * 0.5), L = (12 + rnd() * 14) * e, tn = 0.7 + rnd() * 0.4;
+    c.strokeStyle = rgb(30 * tn, (62 + rnd() * 20) * tn, (34 + rnd() * 14) * tn); c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L); c.stroke();
+  }
+  return toTex(cv, true, true);
+})();
+const FLOWER = (() => {
+  const n = 64, cv = cnv(n), c = cv.getContext('2d');
+  for (let i = 0; i < 6; i++) { c.save(); c.translate(32, 32); c.rotate(i * TAU / 6); const g = c.createLinearGradient(0, 0, 0, -28); g.addColorStop(0, '#d8d8c4'); g.addColorStop(1, '#ffffff'); c.fillStyle = g; c.beginPath(); c.ellipse(0, -15, 7.5, 14, 0, 0, TAU); c.fill(); c.restore(); }
+  c.fillStyle = '#e2b52a'; c.beginPath(); c.arc(32, 32, 6, 0, TAU); c.fill();
+  return toTex(cv, true, true);
+})();
+const BUSHT = (() => {
+  const n = 256, cv = cnv(n), c = cv.getContext('2d'), rnd = mulberry32(151);
+  for (let i = 0; i < 150; i++) {
+    const a = rnd() * TAU, d = Math.sqrt(rnd()) * n * 0.4, x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, s = 6 + rnd() * 8, t = 0.55 + rnd() * 0.5 + (1 - d / (n * 0.4)) * -0.15;
+    c.save(); c.translate(x, y); c.rotate(rnd() * TAU); c.fillStyle = rgb(44 * t, 82 * t, 30 * t); c.beginPath(); c.ellipse(0, 0, s, s * 0.45, 0, 0, TAU); c.fill(); c.strokeStyle = rgb(30 * t, 56 * t, 20 * t); c.lineWidth = 1; c.beginPath(); c.moveTo(-s, 0); c.lineTo(s, 0); c.stroke(); c.restore();
+  }
+  return toTex(cv, true, true);
+})();
+const RINGS = (() => {
+  const n = 256, w = noiseTile(n, 4, 3, 161), f = noiseTile(n, 32, 2, 162);
+  return toTex(paint(n, (i, x, y, o) => {
+    const dx = x / n - 0.5, dy = y / n - 0.5, r = Math.hypot(dx, dy) * 2 + (w[i] - 0.5) * 0.06, ring = 0.5 + 0.5 * Math.sin(r * 70), crack = Math.abs(Math.sin(Math.atan2(dy, dx) * 3 + w[i] * 4)) < 0.03 && r < 0.85 ? 0.4 : 1;
+    const bark = sstep(0.86, 0.92, r), v = (0.42 + ring * 0.14 + f[i] * 0.1) * crack;
+    o[0] = lerp(v * 1.2, 0.16, bark); o[1] = lerp(v * 0.9, 0.09, bark); o[2] = lerp(v * 0.55, 0.05, bark);
+  }), true, true);
+})();
+// mushroom cap: mottled top with pale flecks (canvas top), radial gills underneath (canvas bottom)
+const CAPT = (() => {
+  const n = 256, a = noiseTile(n, 8, 4, 171), [f1] = worley(n, 10, 6, 172), gillY = n * 0.6;
+  return toTex(paint(n, (i, x, y, o) => {
+    if (y > gillY) { const g = 0.62 + 0.3 * Math.abs(Math.sin(x / n * Math.PI * 90)), d = sstep(gillY, gillY + 12, y); o[0] = lerp(1, g * 0.95, d); o[1] = lerp(1, g * 0.88, d); o[2] = lerp(1, g * 0.76, d); o[3] = 1; return; }
+    const fleck = (1 - sstep(0.12, 0.2, f1[i])) * sstep(0.15, 0.4, y / n), v = 0.72 + a[i] * 0.4;
+    o[0] = lerp(v, 1.9, fleck); o[1] = lerp(v, 1.85, fleck); o[2] = lerp(v, 1.7, fleck);
+  }));
+})();
+
+/* ---------- shader patches shared by the PBR materials: height fog, triplanar detail, moss, wind ---------- */
+const GL_HEAD_V = `
+varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vOPos; varying vec3 vONrm;
+uniform float uTime;`;
+const GL_HEAD_F = `
+varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vOPos; varying vec3 vONrm;
+uniform float uTime; uniform vec3 uSunDir; uniform vec3 uScatter; uniform float uHFog; uniform float uHFall;
+vec3 triS( sampler2D t, vec3 p, vec3 w ) { return texture2D( t, p.zy ).rgb * w.x + texture2D( t, p.xz ).rgb * w.y + texture2D( t, p.xy ).rgb * w.z; }
+vec3 triW( vec3 n ) { vec3 w = pow( abs( n ), vec3( 4.0 ) ); return w / dot( w, vec3( 1.0 ) ); }
+vec3 eBump( vec3 sp, vec3 sn, vec2 dH, float fd ) { vec3 sx = normalize( dFdx( sp ) ); vec3 sy = normalize( dFdy( sp ) ); vec3 r1 = cross( sy, sn ); vec3 r2 = cross( sn, sx ); float det = dot( sx, r1 ) * fd; vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); return normalize( abs( det ) * sn - g ); }`;
+const GL_POS_V = `
+vec4 eWP = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  eWP = instanceMatrix * eWP;
+#endif
+eWP = modelMatrix * eWP; vWPos = eWP.xyz;
+vec3 eN = objectNormal;
+#ifdef USE_INSTANCING
+  eN = mat3( instanceMatrix ) * eN;
+#endif
+vWNrm = normalize( mat3( modelMatrix ) * eN ); vOPos = position; vONrm = normal;
+#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+#endif`;
+const GL_FOG_F = `
+#ifdef USE_FOG
+  vec3 fV = vWPos - cameraPosition; float fD = length( fV ); vec3 fR = fV / max( fD, 0.001 );
+  float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fD * fD );
+  float fRy = fR.y * uHFall;
+  float hI = uHFog * exp( - uHFall * cameraPosition.y ) * ( abs( fRy ) > 0.0001 ? ( 1.0 - exp( - fRy * fD ) ) / fRy : fD );
+  fogFactor = 1.0 - ( 1.0 - fogFactor ) * exp( - max( hI, 0.0 ) );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + uScatter * pow( max( dot( fR, uSunDir ), 0.0 ), 5.0 ), fogFactor );
+#endif`;
+// plants dissolve (dithered) when the camera is right inside them
+const NEAR_F = `\n{ float nD = length( vWPos - cameraPosition ); if ( nD < 2.2 && smoothstep( 0.5, 2.2, nD ) < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; }`;
+function enh(mat, o = {}) {
+  const key = ['enh', o.near ? 'n' : '', o.wind ? 'w' + (o.windY ? 'y' : 'u') : '', o.tri ? 't' + o.tri.space : '', o.moss ? 'm' + (o.moss.space || 'w') + (o.moss.low || '') : '', o.key || ''].join('|');
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uTime: U.time, uSunDir: U.sunDir, uScatter: U.scatter, uHFog: U.hfog, uHFall: U.hfall }, o.uniforms || {});
+    let vh = GL_HEAD_V + (o.vHead || ''), vb = '', fh = GL_HEAD_F + (o.fHead || ''), fmap = '', fcol = '', fnrm = '';
+    if (o.wind) {
+      sh.uniforms.uWind = { value: o.wind }; vh += '\nuniform float uWind;';
+      vb = `
+      #ifdef USE_INSTANCING
+        float wPh = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23;
+      #else
+        float wPh = modelMatrix[3].x * 0.31 + modelMatrix[3].z * 0.23;
+      #endif
+      float wK = ${o.windY ? 'max( position.y, 0.0 )' : 'uv.y * uv.y'} * uWind;
+      transformed.x += ( sin( uTime * 1.4 + wPh ) + 0.35 * sin( uTime * 3.3 + wPh * 1.7 ) ) * wK;
+      transformed.z += cos( uTime * 1.1 + wPh * 0.7 ) * wK * 0.6;`;
+    }
+    if (o.tri) {
+      const t = o.tri, P = t.space === 'object' ? 'vOPos' : 'vWPos', N = t.space === 'object' ? 'vONrm' : 'vWNrm';
+      Object.assign(sh.uniforms, { uTri: { value: t.map }, uTriS: { value: t.scale }, uTriG: { value: t.gain ?? 1.7 }, uBump: { value: t.bump ?? 1 } });
+      fh += '\nuniform sampler2D uTri; uniform float uTriS; uniform float uTriG; uniform float uBump;';
+      fmap = `vec3 tW = triW( normalize( ${N} ) ); vec3 tC = triS( uTri, ${P} * uTriS, tW ); diffuseColor.rgb *= tC * uTriG;`;
+      fnrm = `normal = eBump( - vViewPosition, normal, vec2( dFdx( tC.g ), dFdy( tC.g ) ) * uBump, faceDirection );`;
+    }
+    if (o.moss) {
+      const m = o.moss, P = m.space === 'object' ? 'vOPos' : 'vWPos', N = m.space === 'object' ? 'vONrm' : 'vWNrm';
+      Object.assign(sh.uniforms, { uMossT: { value: MOSS.map }, uNoiseT: { value: NOISE }, uMoss: { value: new THREE.Vector4(m.lo ?? 0.3, m.hi ?? 0.75, m.amt ?? 1, m.scale ?? 0.5) } });
+      fh += '\nuniform sampler2D uMossT; uniform sampler2D uNoiseT; uniform vec4 uMoss;';
+      fcol = `{ vec3 mN = normalize( ${N} ); vec3 mP = ${P} * uMoss.w; float mz = texture2D( uNoiseT, mP.xz * 0.11 + mP.y * 0.07 ).r;
+        float mF = smoothstep( uMoss.x, uMoss.y, mN.y + ( mz - 0.5 ) * 0.9 );
+        ${m.low ? `mF = max( mF, ( 1.0 - smoothstep( 0.0, ${m.low.toFixed(1)}, vOPos.y ) ) * smoothstep( 0.3, 0.6, mz ) );` : ''}
+        vec3 mC = triS( uMossT, mP * 1.6, triW( mN ) ) * 1.35;
+        diffuseColor.rgb = mix( diffuseColor.rgb, mC, clamp( mF * uMoss.z, 0.0, 1.0 ) ); }`;
+    }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vb + (o.vBegin || ''))
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n' + (o.vUv || ''))
+      .replace('#include <fog_vertex>', GL_POS_V + (o.vEnd || ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + fh)
+      .replace('#include <map_fragment>', (o.mapFrag || '#include <map_fragment>') + '\n' + fmap)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + fcol + (o.colorFrag || '') + (o.near ? NEAR_F : ''))
+      .replace('#include <normal_fragment_maps>', (o.normalFrag || '#include <normal_fragment_maps>') + '\n' + fnrm)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.emisFrag || ''))
+      .replace('#include <fog_fragment>', GL_FOG_F);
+  };
+  return mat;
+}
+
+/* ---------- sky dome: canopy haze above, fog colour at the horizon, glow toward the sun ---------- */
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunDir: U.sunDir, uScatter: U.scatter, uDay: { value: 1 } },
+  vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: `uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform vec3 uScatter; uniform float uDay; varying vec3 vD;
+  void main() { vec3 d = normalize( vD ); float up = clamp( d.y, 0.0, 1.0 ); float s = max( dot( d, uSunDir ), 0.0 );
+    vec3 c = mix( uHor, uTop, pow( up, 0.55 ) ) + uScatter * ( pow( s, 5.0 ) + pow( s, 64.0 ) * 1.5 * uDay );
+    gl_FragColor = vec4( c, 1.0 );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+
+/* ---------- geometry helpers: seam-smoothing, noise displacement, swept tubes, fused blobs ---------- */
+function fixSeams(g) {
+  const p = g.attributes.position, n = g.attributes.normal, map = new Map(), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4); let a = map.get(k); if (!a) map.set(k, a = []); a.push(i); }
+  for (const a of map.values()) { if (a.length < 2) continue; v.set(0, 0, 0); for (const i of a) { v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); } v.normalize(); for (const i of a) n.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+}
+function displace(g, amp, freq, seed = 0, fine = 0) {
+  g.computeVertexNormals(); fixSeams(g);
+  const p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = (fbm3(x * freq + seed, y * freq, z * freq, 4) - 0.5) * 2 * amp + (fine ? (vnoise3(x * freq * 5, y * freq * 5 + seed, z * freq * 5) - 0.5) * 2 * fine : 0); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d); }
+  g.computeVertexNormals(); return fixSeams(g);
+}
+function sweep(pts, radii, seg = 12, capSeg = 4) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), N = Math.max(8, pts.length * 7), fr = curve.computeFrenetFrames(N, false);
+  const rad = t => { const f = t * (radii.length - 1), i = Math.min(radii.length - 2, Math.floor(f)); return lerp(radii[i], radii[i + 1], f - i); };
+  const rings = [], c = new THREE.Vector3();
+  const cap = (j, dir) => { const T = fr.tangents[j], r0 = rad(j / N), p0 = curve.getPointAt(j / N); for (let k = 0; k < capSeg; k++) { const th = (dir < 0 ? capSeg - k : k + 1) / capSeg * Math.PI / 2; rings.push([p0.clone().addScaledVector(T, dir * r0 * Math.sin(th)), r0 * Math.cos(th), j]); } };
+  cap(0, -1); for (let j = 0; j <= N; j++) rings.push([curve.getPointAt(j / N), rad(j / N), j]); cap(N, 1);
+  const pos = [], uv = [], idx = [];
+  rings.forEach(([p, r, j], k) => { const nn = fr.normals[j], b = fr.binormals[j]; for (let i = 0; i <= seg; i++) { const a = i / seg * TAU; c.copy(p).addScaledVector(nn, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r); pos.push(c.x, c.y, c.z); uv.push(i / seg, k / (rings.length - 1)); } });
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < seg; i++) { const a = k * (seg + 1) + i, b = a + seg + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return fixSeams(g);
+}
+function smin(a, b, k) { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+function blob(parts, center, k = 1, wS = 48, hS = 32) {
+  const sd = (x, y, z) => { let d = 1e9; for (const q of parts) { let e; if (q.c) { const px = (x - q.c[0]) / q.r[0], py = (y - q.c[1]) / q.r[1], pz = (z - q.c[2]) / q.r[2], k0 = Math.hypot(px, py, pz), k1 = Math.hypot(px / q.r[0], py / q.r[1], pz / q.r[2]); e = k0 < 1e-6 ? -Math.min(...q.r) : k0 * (k0 - 1) / k1; } else { const [ax, ay, az] = q.a, bx = q.b[0] - ax, by = q.b[1] - ay, bz = q.b[2] - az, t = clamp(((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz), 0, 1); e = Math.hypot(x - ax - bx * t, y - ay - by * t, z - az - bz * t) - lerp(q.r[0], q.r[1], t); } d = smin(d, e, k); } return d; };
+  const g = new THREE.SphereGeometry(1, wS, hS), p = g.attributes.position, [cx, cy, cz] = center;
+  for (let i = 0; i < p.count; i++) {
+    const dx = p.getX(i), dy = p.getY(i), dz = p.getZ(i); let lo = 0, hi = 0.05;
+    while (sd(cx + dx * hi, cy + dy * hi, cz + dz * hi) < 0 && hi < 80) { lo = hi; hi *= 1.3; }
+    for (let s = 0; s < 18; s++) { const m = (lo + hi) / 2; if (sd(cx + dx * m, cy + dy * m, cz + dz * m) < 0) lo = m; else hi = m; }
+    const t = (lo + hi) / 2; p.setXYZ(i, cx + dx * t, cy + dy * t, cz + dz * t);
+  }
+  g.computeVertexNormals(); return fixSeams(g);
+}
+const merge = gs => mergeGeometries(gs);
+const ellip = (r, x, y, z, sx, sy, sz, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h).scale(sx, sy, sz).translate(x, y, z);
+// a tuft of crossed quads (grass, moss hair), base at y=0, uv.y=0 at the bottom
+function tuftGeo(planes = 3, segs = 3) {
+  const gs = []; for (let i = 0; i < planes; i++) { const g = new THREE.PlaneGeometry(1, 1, 1, segs).translate(0, 0.5, 0).rotateY(i * Math.PI / planes); gs.push(g); }
+  const g = merge(gs), n = g.attributes.normal, p = g.attributes.position;
+  for (let i = 0; i < n.count; i++) { const y = p.getY(i); n.setXYZ(i, n.getX(i) * 0.35, 0.8 + y * 0.2, n.getZ(i) * 0.35); }
+  return twoSided(g);
+}
+// add back faces with the same normals, so a single-sided material lights both sides alike (no dark backs)
+function twoSided(g) { const a = g.index.array, b = new (a.length > 65000 ? Uint32Array : Uint16Array)(a.length * 2); b.set(a); for (let i = 0; i < a.length; i += 3) { b[a.length + i] = a[i]; b[a.length + i + 1] = a[i + 2]; b[a.length + i + 2] = a[i + 1]; } g.setIndex(new THREE.BufferAttribute(b, 1)); return g; }
+
+
+/* ---------- giant pines: buttress roots, reddish plated bark, moss at the foot ---------- */
+const trees = [], obstacles = [];
+for (let i = 0; i < 600 && trees.length < 30; i++) {
+  const a = R() * TAU, d = Math.sqrt(R()) * WORLD_R * 1.05, x = Math.cos(a) * d, z = Math.sin(a) * d, r = rr(7, 13);
+  if (d < 36 || trees.some(t => Math.hypot(t.x - x, t.z - z) < t.r + r + 22)) continue;
+  trees.push({ x, z, r, cr: r * 1.45 });
+}
+function trunkGeo(seed, lo = false) {
+  const seg = lo ? 16 : 48, ys = []; if (lo) ys.push(0, 1.5, 4, 8, 16, 30, 60, 120, 180, 240); else for (let y = 0; y <= 240;) { ys.push(y); y += y < 12 ? 0.75 : y < 40 ? 3 : 20; }
+  const fins = []; for (let k = 0; k < 7; k++) fins.push([k / 7 * TAU + (hash2(k, seed) - 0.5) * 0.6, 0.7 + hash2(k, seed + 9) * 0.6]);
+  const pos = [], uv = [], idx = [];
+  ys.forEach(y => {
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * TAU; let root = 0; for (const [fa, fs] of fins) { const d = Math.atan2(Math.sin(a - fa), Math.cos(a - fa)); root += fs * Math.exp(-d * d * 60); }
+      const base = 1 + 0.5 * Math.exp(-y / 7), rk = 0.45 * Math.exp(-Math.max(0, y - 1.6) / 1.3), ridge = Math.sin(a * 11) * 0.03 + Math.sin(a * 5 + y * 0.1) * 0.02 + (fbm3(Math.cos(a) * 2, y * 0.08, Math.sin(a) * 2 + seed * 5, 3) - 0.5) * 0.08;
+      const r = base * (1 + ridge) + rk * root; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(i / seg * 8, y / 12);
+    }
+  });
+  for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return fixSeams(g);
+}
+const TG = [trunkGeo(1), trunkGeo(2), trunkGeo(3)], TGLO = trunkGeo(4, true);   // TGLO: cheap trunk for the far ring
+const barkMat = enh(std({ map: BARK.map, normalMap: BARK.normal, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.95, color: 0xd8c8b8 }), { moss: { space: 'world', lo: 0.55, hi: 0.85, amt: 0.95, scale: 0.35, low: 7 } });
+for (const t of trees) { t.rot = R() * TAU; obstacles.push({ x: t.x, z: t.z, r: t.cr }); }
+trees.forEach((t, i) => { const m = mk(TG[i % 3], barkMat, t.x, H(t.x, t.z) - 2, t.z); m.scale.set(t.r, 1, t.r); m.rotation.y = t.rot; m.castShadow = m.receiveShadow = true; scene.add(m); });
+const inTree = (x, z, pad = 0) => trees.some(t => (x - t.x) ** 2 + (z - t.z) ** 2 < (t.cr + pad) ** 2);
+function freeSpot(minD, maxD, pad = 1) { for (let i = 0; i < 60; i++) { const a = R() * TAU, d = Math.sqrt(lerp(minD * minD, maxD * maxD, R())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad)) return [x, z]; } return [0, 0]; }
+function losBlocked(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+  for (const t of trees) { const u = clamp(((t.x - ax) * dx + (t.z - az) * dz) / l2, 0, 1), px = ax + dx * u - t.x, pz = az + dz * u - t.z; if (px * px + pz * pz < t.r * t.r) return true; }
+  return false;
+}
+
+/* ---------- cover zones (where a sneaking goblin is hidden) ---------- */
+const cover = new Map(), CELL = 12;
+function addCover(x, z, r) { for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) { const k = cx + ',' + cz; if (!cover.has(k)) cover.set(k, []); cover.get(k).push({ x, z, r }); } }
+function inCover(x, z) { const a = cover.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (!a) return false; for (const o of a) if ((x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) return true; return false; }
+
+/* ---------- rocks: lumpy, lichen-spotted, mossy on top ---------- */
+const rockG = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 6), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const k = 1 + (fbm3(v.x * 1.3, v.y * 1.3, v.z * 1.3, 5) - 0.5) * 0.75 + (vnoise3(v.x * 6, v.y * 6, v.z * 6) - 0.5) * 0.1; v.multiplyScalar(k); v.y = Math.max(v.y, -0.5); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return fixSeams(g);
+})();
+const rockMat = enh(std({ color: 0x9c9a8c, roughness: 0.9 }), { tri: { map: ROCK, scale: 0.28, space: 'world', bump: 2.2, gain: 1.75 }, moss: { space: 'world', lo: 0.35, hi: 0.7, amt: 1, scale: 0.6 } });
+const rocks = [];
+{
+  const n = 55, m = new THREE.InstancedMesh(rockG, rockMat, n);
+  for (let i = 0; i < n; i++) { const [x, z] = freeSpot(14, WORLD_R, 6), s = rr(1.4, 6.5); dummy.position.set(x, GY(x, z) + s * 0.1, z); dummy.rotation.set(R() * 3, R() * 6, R() * 3); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); obstacles.push({ x, z, r: s * 0.85 }); rocks.push({ x, z, s }); }
+  m.castShadow = m.receiveShadow = true; scene.add(m);
+}
+
+/* ---------- giant mushrooms: ringed stems, domed caps with gills underneath ---------- */
+const V2 = a => a.map(p => new THREE.Vector2(p[0], p[1]));
+const capG = new THREE.LatheGeometry(V2([[0.1, 0.06], [0.45, 0.1], [0.8, 0.07], [0.97, 0.02], [1.03, 0.1], [1.0, 0.3], [0.9, 0.55], [0.72, 0.78], [0.45, 0.94], [0.2, 0.99], [0, 1.0]]), 28);
+const capMat = enh(std({ map: CAPT, roughness: 0.55, side: THREE.DoubleSide }), { key: 'cap', colorFrag: 'diffuseColor.rgb = mix( diffuseColor.rgb, sampledDiffuseColor.rgb * vec3( 0.95, 0.9, 0.8 ), smoothstep( 0.42, 0.34, vMapUv.y ) );' });
+const stemMat = enh(std({ map: HAIR.map, normalMap: HAIR.normal, color: 0xeadfc4, roughness: 0.8 }));
+{
+  const n = 80, stemG = new THREE.LatheGeometry(V2([[0, 0], [0.34, 0], [0.32, 0.06], [0.25, 0.2], [0.21, 0.5], [0.19, 0.8], [0.24, 0.84], [0.3, 0.83], [0.2, 0.87], [0.18, 1.0], [0, 1.0]]), 18);
+  const stems = new THREE.InstancedMesh(stemG, stemMat, n), caps = new THREE.InstancedMesh(capG, capMat, n);
+  const pal = [0x8a2f24, 0xb08a5a, 0x6b4a34, 0xcfc6a8, 0x7a3b52], c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const [x, z] = freeSpot(10, WORLD_R, 3), h = rr(2.5, 7), cr = rr(1.5, 3.6), y = GY(x, z) - 0.15;
+    dummy.rotation.set(rr(-0.08, 0.08), R() * 6, rr(-0.08, 0.08));
+    dummy.position.set(x, y, z); dummy.scale.set(h * 0.5, h, h * 0.5); dummy.updateMatrix(); stems.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, y + h * 0.93, z); dummy.scale.set(cr, cr * 0.55, cr); dummy.updateMatrix(); caps.setMatrixAt(i, dummy.matrix);
+    caps.setColorAt(i, c.setHex(pal[i % pal.length]));
+    obstacles.push({ x, z, r: h * 0.13 }); addCover(x, z, cr * 0.95);
+  }
+  caps.instanceColor.needsUpdate = true; stems.castShadow = caps.castShadow = stems.receiveShadow = caps.receiveShadow = true; scene.add(stems, caps);
+}
+
+/* ---------- grass tufts and ferns (positions still come from the world seed, so cover zones match) ---------- */
+const tierMeshes = [];
+let grassMat, fernMat;
+{
+  // the same draws from R as the old blades used on desktop, on every device, so phones and desktops share one forest
+  const blades = [];
+  for (let i = 0; i < 240; i++) { const [x, z] = freeSpot(6, WORLD_R, 2), tr = rr(3, 7); addCover(x, z, tr * 0.9); const n = Math.round(tr * tr * 1.15); for (let k = 0; k < n; k++) { const a = R() * TAU, d = Math.sqrt(R()) * tr; blades.push([x + Math.cos(a) * d, z + Math.sin(a) * d, rr(1.8, 3.8)]); } }
+  for (let i = 0; i < 1600; i++) { const [x, z] = freeSpot(2, WORLD_R, 1); blades.push([x, z, rr(0.7, 1.8)]); }
+  for (let i = blades.length - 1; i > 0; i--) { const j = Math.floor(RD() * (i + 1)); const t = blades[i]; blades[i] = blades[j]; blades[j] = t; }   // shuffled, so a lower tier can draw a prefix
+  grassMat = enh(std({ map: GRASS, alphaTest: 0.42, roughness: 0.85 }), { wind: 0.16, near: true });
+  const gm = new THREE.InstancedMesh(tuftGeo(3, 3), grassMat, blades.length), c = new THREE.Color();
+  const gold = new THREE.Color(0xd2a85a), green = new THREE.Color(0x86a24a), dry = new THREE.Color(0xa89458);
+  blades.forEach(([x, z, h], i) => {
+    const rot = R() * TAU, sx = rr(0.9, 1.7), hue = rr(0.17, 0.3), sat = rr(0.35, 0.6), lit = rr(0.14, 0.3), w = (0.9 + h * 0.45) * sx * 0.75;
+    dummy.position.set(x, GY(x, z) - 0.06, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(w, h * 1.05, w); dummy.updateMatrix(); gm.setMatrixAt(i, dummy.matrix);
+    const g = sstep(0.17, 0.3, hue); c.copy(gold).lerp(green, g).lerp(dry, (sat - 0.35) * 1.4 * (1 - g)).multiplyScalar(0.8 + lit * 1.4); gm.setColorAt(i, c);
+  });
+  gm.instanceColor.needsUpdate = true; gm.receiveShadow = true; gm.userData = { full: blades.length, kind: 'grass' }; scene.add(gm); tierMeshes.push(gm);
+
+  const frondG = new THREE.PlaneGeometry(1.5, 4, 2, 8); frondG.translate(0, 2, 0);
+  { const p = frondG.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 4, x = p.getX(i); p.setX(i, x * (1 - y * 0.25)); p.setZ(i, y * y * 2.4 - Math.abs(x) * 0.3); p.setY(i, y * 4 * (1 - y * 0.35)); } frondG.computeVertexNormals(); }
+  fernMat = enh(std({ map: FROND, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 }), { wind: 0.05, near: true });
+  const nf = 110, fm = new THREE.InstancedMesh(frondG, fernMat, nf * 7), white = new THREE.Color(1, 1, 1), fc = new THREE.Color();
+  for (let i = 0; i < nf; i++) { const [x, z] = freeSpot(8, WORLD_R, 3), s = rr(0.8, 1.6), y = GY(x, z) - 0.1; addCover(x, z, 2.8 * s); c.setHSL(rr(0.24, 0.33), 0.5, rr(0.13, 0.22)); fc.copy(white).lerp(c.multiplyScalar(3.4), 0.55); for (let k = 0; k < 7; k++) { dummy.position.set(x, y, z); dummy.rotation.set(rr(0.25, 0.6), k * TAU / 7 + rr(-0.2, 0.2), 0, 'YXZ'); dummy.scale.setScalar(s * rr(0.8, 1.1)); dummy.updateMatrix(); fm.setMatrixAt(i * 7 + k, dummy.matrix); fm.setColorAt(i * 7 + k, fc); } }
+  fm.instanceColor.needsUpdate = true; fm.receiveShadow = true; scene.add(fm);
+}
+
+/* ---------- resources you can gather ---------- */
+const RT = {
+  twig: { n: 'Twig', col: '#8a6a45' }, pebble: { n: 'Pebble', col: '#9aa0a0' }, moss: { n: 'Moss', col: '#6fa33c' },
+  shroom: { n: 'Mushroom', col: '#d9b98a' }, berry: { n: 'Berry', col: '#c8324a' }, resin: { n: 'Resin', col: '#ffa733' }
+};
+const resources = [], resMesh = {};
+function addRes(type, geo, mat, list) {
+  const m = new THREE.InstancedMesh(geo, mat, list.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+  list.forEach((o, i) => { dummy.position.set(o.x, o.y + hum(o.x, o.z), o.z); dummy.rotation.set(0, R() * TAU, 0); dummy.scale.setScalar(o.s || 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); resources.push({ type, x: o.x, y: o.y, z: o.z, i, alive: true, at: 0, mat: dummy.matrix.clone() }); });
+  scene.add(m); resMesh[type] = m;
+}
+const lumpy = (g, amp, f) => { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + (vnoise3(v.x * f, v.y * f, v.z * f) - 0.5) * amp; p.setXYZ(i, v.x * k, v.y * k, v.z * k); } g.computeVertexNormals(); return fixSeams(g); };
+function bushGeo(cards = 16, rad = 0.85, size = 1.15) {
+  const gs = [], q = new THREE.Quaternion(), e = new THREE.Euler(), rnd = mulberry32(191);
+  for (let i = 0; i < cards; i++) { const g = new THREE.PlaneGeometry(size, size); e.set(rnd() * TAU, rnd() * TAU, 0); q.setFromEuler(e); g.applyQuaternion(q); const a = rnd() * TAU, u = rnd() * 2 - 1, r = rad * 0.45; g.translate(Math.cos(a) * Math.sqrt(1 - u * u) * r, u * r * 0.7, Math.sin(a) * Math.sqrt(1 - u * u) * r); gs.push(g); }
+  const g = merge(gs), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); n.setXYZ(i, v.x, v.y * 0.7 + 0.3, v.z); }
+  return twoSided(g);
+}
+const bushMat = enh(std({ map: BUSHT, alphaTest: 0.4, roughness: 0.85, color: 0xd0e0b0 }), { wind: 0.04, windY: true });
+{
+  const spots = (n, minD, f) => { const a = []; for (let i = 0; i < n; i++) { const [x, z] = freeSpot(minD, WORLD_R - 6, 1.5); a.push(f(x, z)); } return a; };
+  const twigG = merge([new THREE.CylinderGeometry(0.07, 0.1, 1.7, 7).rotateZ(Math.PI / 2), new THREE.CylinderGeometry(0.035, 0.06, 0.65, 6).translate(0, 0.32, 0).rotateZ(-0.9).translate(0.25, 0, 0.02), new THREE.CylinderGeometry(0.03, 0.05, 0.45, 6).translate(0, 0.22, 0).rotateX(1.1).rotateZ(0.5).translate(-0.4, 0, 0)]);
+  addRes('twig', twigG, std({ map: BARK.map, normalMap: BARK.normal, color: 0xb59474, roughness: 0.9 }), spots(120, 3, (x, z) => ({ x, z, y: H(x, z) + 0.1, s: rr(0.8, 1.3) })));
+  addRes('pebble', lumpy(new THREE.IcosahedronGeometry(0.24, 3), 0.5, 5), enh(std({ color: 0xb4b6b0, roughness: 0.75 }), { tri: { map: ROCK, scale: 2.5, space: 'world', bump: 0.6, gain: 1.6 } }), spots(85, 4, (x, z) => ({ x, z, y: H(x, z) + 0.12, s: rr(0.8, 1.4) })));
+  const mossG = lumpy(new THREE.SphereGeometry(0.5, 16, 10).scale(1, 0.45, 1), 0.5, 4);
+  const nearTree = n => { const a = []; for (let i = 0; i < n; i++) { const t = trees[i % trees.length], ang = R() * TAU, d = t.cr + rr(0.6, 4), x = t.x + Math.cos(ang) * d, z = t.z + Math.sin(ang) * d; a.push({ x, z, y: H(x, z) + 0.15, s: rr(0.8, 1.3) }); } return a; };
+  addRes('moss', mossG, std({ map: MOSS.map, normalMap: MOSS.normal, color: 0xd8f0a0, roughness: 1 }), nearTree(75));
+  const shG = new THREE.LatheGeometry(V2([[0, 0], [0.09, 0], [0.07, 0.35], [0.3, 0.33], [0.26, 0.5], [0.12, 0.62], [0, 0.66]]), 14);
+  addRes('shroom', shG, std({ map: CAPT, color: 0xe2c08e, roughness: 0.6 }), spots(65, 5, (x, z) => ({ x, z, y: H(x, z), s: rr(1, 1.6) })));
+  const bushes = spots(38, 8, (x, z) => ({ x, z, y: H(x, z) + 0.5 }));
+  const bm = new THREE.InstancedMesh(bushGeo(), bushMat, bushes.length);
+  bushes.forEach((o, i) => { dummy.position.set(o.x, o.y + hum(o.x, o.z), o.z); dummy.rotation.set(0, R() * 6, 0); dummy.scale.set(1, 0.85, 1); dummy.updateMatrix(); bm.setMatrixAt(i, dummy.matrix); }); bm.receiveShadow = bm.castShadow = true; scene.add(bm);
+  const berryG = merge([ellip(0.13, 0, 0, 0, 1, 1, 1), ellip(0.11, 0.17, -0.04, 0.05, 1, 1, 1), ellip(0.1, -0.07, -0.05, 0.15, 1, 1, 1)]);
+  addRes('berry', berryG, std({ color: 0xc8243a, roughness: 0.25, emissive: 0x500812, emissiveIntensity: 0.7 }), bushes.map(o => ({ x: o.x, z: o.z, y: o.y + 0.72 })));
+  const res = []; trees.forEach(t => { for (let k = 0; k < 2; k++) { const ang = R() * TAU, d = t.cr * 0.93, x = t.x + Math.cos(ang) * d, z = t.z + Math.sin(ang) * d; res.push({ x, z, y: H(x, z) + rr(0.5, 1.2) }); } });
+  addRes('resin', lumpy(new THREE.SphereGeometry(0.24, 14, 10).scale(1, 1.25, 1), 0.35, 6), std({ color: 0xffa733, emissive: 0xff7010, emissiveIntensity: 2.6, roughness: 0.15 }), res);
+}
+
+/* ---------- glow: ember seeds, fireflies, moon ---------- */
+const EMBERS = 5, embers = [];
+const emberCoreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.16).multiplyScalar(6), fog: false }), emberG = new THREE.IcosahedronGeometry(0.45, 2);
+for (let i = 0; i < EMBERS; i++) {
+  let x = 0, z = 0; for (let k = 0; k < 30; k++) { const a = i * TAU / EMBERS + rr(-0.4, 0.4), d = rr(95, 140); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 4)) break; }
+  const g = new THREE.Group(); g.position.set(x, GY(x, z) + 1.3, z);
+  g.add(mk(emberG, emberCoreM));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1, 0.45, 0.12).multiplyScalar(2), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.75 })); s.scale.setScalar(7); g.add(s);
+  const s2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1, 0.8, 0.5).multiplyScalar(3), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); s2.scale.setScalar(2.2); g.add(s2);
+  scene.add(g); embers.push({ x, z, g, got: false });
+}
+const flies = (() => { const n = 260, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const [x, z] = freeSpot(4, WORLD_R, 1); a[i * 3] = x; a[i * 3 + 1] = H(x, z) + rr(0.8, 6); a[i * 3 + 2] = z; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a.slice(), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex, color: new THREE.Color(0xd8ff7a).multiplyScalar(2.5), size: 0.55, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); p.frustumCulled = false; p.userData.base = a; scene.add(p); return p; })();
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xcfe0ff, fog: false, transparent: true, opacity: 0, depthWrite: false })); moon.scale.setScalar(70); scene.add(moon);
+
+/* ---------- ground: hummocks, needle litter and moss blended by a painted mask, darker at trunk feet ---------- */
+{
+  const N = TOUCH ? 200 : 280, G = new THREE.PlaneGeometry(2, 2, N, N); G.rotateX(-Math.PI / 2);
+  const S = u => { const a = Math.abs(u), k = 0.8; return Math.sign(u) * (a < k ? a / k * 205 : 205 + ((a - k) / (1 - k)) ** 2 * 420); };
+  const p = G.attributes.position, col = new Float32Array(p.count * 3), mix = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    const x = S(p.getX(i)), z = S(p.getZ(i)); p.setXYZ(i, x, GY(x, z), z);
+    let m = sstep(0.42, 0.72, vnoise2(x * 0.03 + 7, z * 0.03)) * 0.85, ao = 1;
+    for (const t of trees) { const d = Math.hypot(x - t.x, z - t.z) - t.cr; if (d < 18) { m = Math.max(m, 1 - sstep(-2, 16, d)); ao = Math.min(ao, lerp(0.45, 1, sstep(-4, 12, d))); } }
+    for (const r of rocks) { const d = Math.hypot(x - r.x, z - r.z) - r.s; if (d < 4) { m = Math.max(m, 1 - sstep(-1, 4, d)); ao = Math.min(ao, lerp(0.6, 1, sstep(-1, 3, d))); } }
+    const v = (0.9 + 0.2 * vnoise2(x * 0.11, z * 0.11)) * ao; col[i * 3] = v; col[i * 3 + 1] = v; col[i * 3 + 2] = v * (0.96 + 0.08 * vnoise2(x * 0.05 + 3, z * 0.05)); mix[i] = m;
+  }
+  G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.setAttribute('aMix', new THREE.BufferAttribute(mix, 1)); G.computeVertexNormals();
+  const gmat = enh(std({ map: LITTER.map, normalMap: LITTER.normal, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 1 }), {
+    key: 'ground', uniforms: { uMossM: { value: MOSS.map }, uMossN: { value: MOSS.normal }, uNoiseT: { value: NOISE } },
+    vHead: '\nattribute float aMix; varying float vMix;', vEnd: '\nvMix = aMix;',
+    fHead: '\nuniform sampler2D uMossM; uniform sampler2D uMossN; uniform sampler2D uNoiseT; varying float vMix; float gK; vec2 gUv; vec2 gUv2;',
+    mapFrag: `gUv = vWPos.xz * 0.15; gUv2 = mat2( 0.8, -0.6, 0.6, 0.8 ) * vWPos.xz * 0.041;
+      float gMac = texture2D( uNoiseT, vWPos.xz * 0.006 ).b;
+      vec3 gL = mix( texture2D( map, gUv ).rgb, texture2D( map, gUv2 ).rgb, 0.35 + 0.3 * gMac );
+      vec3 gM = mix( texture2D( uMossM, gUv * 1.2 ).rgb, texture2D( uMossM, gUv2 * 1.3 ).rgb, 0.4 );
+      gK = smoothstep( 0.32, 0.68, vMix + ( texture2D( uNoiseT, vWPos.xz * 0.045 ).g - 0.5 ) * 0.55 );
+      diffuseColor.rgb *= mix( gL, gM, gK ) * ( 0.85 + 0.3 * gMac );`,
+    normalFrag: 'mat3 gTbn = getTangentFrame( - vViewPosition, normal, gUv ); vec3 gN = mix( texture2D( normalMap, gUv ).xyz, texture2D( uMossN, gUv * 1.2 ).xyz, gK ) * 2.0 - 1.0; gN.xy *= normalScale; normal = normalize( gTbn * gN );'
+  });
+  const ground = new THREE.Mesh(G, gmat); ground.receiveShadow = true; scene.add(ground);
+}
+
+
+/* ---------- fire: layered additive flame billboards, rising sparks, HDR glow that bloom picks up ---------- */
+const flameMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: U.time, uInt: { value: 1.7 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  vertexShader: `attribute float aSeed; varying vec2 vUv; varying float vS;
+  void main() { vUv = uv; vS = aSeed;
+    vec3 c = ( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+    float sx = length( modelMatrix[0].xyz ); float sy = length( modelMatrix[1].xyz );
+    vec3 toC = cameraPosition - c; vec3 side = normalize( vec3( toC.z, 0.0, - toC.x ) + vec3( 1e-5, 0.0, 0.0 ) );
+    vec3 wp = c + side * position.x * sx + vec3( 0.0, position.y * sy, 0.0 );
+    gl_Position = projectionMatrix * viewMatrix * vec4( wp, 1.0 ); }`,
+  fragmentShader: `uniform float uTime; uniform float uInt; varying vec2 vUv; varying float vS;
+  float h21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+  float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h21( i ), h21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( h21( i + vec2( 0.0, 1.0 ) ), h21( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
+  void main() {
+    float t = uTime + vS * 17.0; vec2 uv = vUv;
+    float n = vn( vec2( uv.x * 4.0 + vS * 9.0, uv.y * 3.0 - t * 2.6 ) ) * 0.6 + vn( vec2( uv.x * 9.0 - vS * 5.0, uv.y * 7.0 - t * 4.3 ) ) * 0.4;
+    float x = ( uv.x - 0.5 ) * 2.0 + ( n - 0.5 ) * 0.75 * uv.y;
+    float w = mix( 0.95, 0.02, pow( uv.y, 0.8 ) );
+    float shape = ( 1.0 - smoothstep( w * 0.35, w, abs( x ) ) ) * smoothstep( 0.0, 0.1, uv.y );
+    float f = clamp( shape * ( 1.15 - uv.y ) * ( 0.6 + n * 0.8 ), 0.0, 1.0 );
+    vec3 col = mix( vec3( 0.9, 0.16, 0.02 ), vec3( 1.0, 0.55, 0.12 ), smoothstep( 0.12, 0.5, f ) );
+    col = mix( col, vec3( 1.0, 0.92, 0.62 ), smoothstep( 0.55, 0.95, f ) );
+    gl_FragColor = vec4( col * uInt, f );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`
+});
+const FLAMEQ = [0, 1, 2].map(k => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); g.setAttribute('aSeed', new THREE.Float32BufferAttribute([0, 0, 0, 0].fill(k * 0.37 + 0.11), 1)); return g; });
+function makeFlame(w, h, glowK = 4.5) {
+  const g = new THREE.Group();
+  [[1, 1, 0, 0], [0.75, 0.84, 0.12, 0.05], [0.58, 0.66, -0.1, -0.06]].forEach(([sw, sh, ox, oz], k) => { const m = new THREE.Mesh(FLAMEQ[k], flameMat); m.scale.set(w * sw, h * sh, 1); m.position.set(ox * w, 0, oz * w); m.frustumCulled = false; m.renderOrder = 5; g.add(m); });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1, 0.5, 0.15).multiplyScalar(1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.3, fog: false }));
+  glow.scale.setScalar(w * glowK); glow.position.y = h * 0.35; glow.renderOrder = 4; g.add(glow);
+  return g;
+}
+const sparkMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: U.time, uPx: U.px }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  vertexShader: `attribute float aS; uniform float uTime; uniform float uPx; varying float vA;
+  void main() { float s = aS + fract( dot( modelMatrix[3].xyz, vec3( 0.131, 0.0, 0.293 ) ) ); float sp = 0.35 + fract( s * 7.31 ) * 0.4; float life = fract( uTime * sp + s );
+    vec3 p = vec3( sin( s * 91.0 + uTime * 2.1 + life * 6.0 ) * ( 0.12 + life * 0.55 ), life * ( 2.6 + fract( s * 3.1 ) * 2.4 ), cos( s * 57.0 + uTime * 1.7 + life * 5.0 ) * ( 0.12 + life * 0.55 ) );
+    vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * mv;
+    gl_PointSize = max( 1.0, ( 1.0 - life ) * 0.08 * uPx / - mv.z ); vA = ( 1.0 - life ) * step( 0.3, fract( s * 13.7 ) ); }`,
+  fragmentShader: `varying float vA; void main() { float d = length( gl_PointCoord - 0.5 ); gl_FragColor = vec4( vec3( 1.0, 0.48, 0.12 ) * 5.0, smoothstep( 0.5, 0.1, d ) * vA );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`
+});
+function makeSparks(n = 40) { const g = new THREE.BufferGeometry(), s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = (i * 0.6180339) % 1; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1)); const p = new THREE.Points(g, sparkMat); p.frustumCulled = false; return p; }
+
+/* ---------- pine sapling template: trunk plus drooping whorls of needle cards (unit height) ---------- */
+const SAPLING = (() => {
+  const trunk = new THREE.CylinderGeometry(0.008, 0.035, 1, 7).translate(0, 0.5, 0), cards = [], rnd = mulberry32(201);
+  for (let w = 0; w < 8; w++) {
+    const h = 0.12 + w * 0.11, L = (1 - h) * 0.42 + 0.06, n = w < 4 ? 6 : 5;
+    for (let k = 0; k < n; k++) cards.push(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).scale(L, L * 0.55, 1).rotateX(-Math.PI / 2).rotateZ(-0.25 - rnd() * 0.25).rotateY(k / n * TAU + w * 0.7 + rnd() * 0.4).translate(0, h, 0));
+  }
+  for (let k = 0; k < 2; k++) cards.push(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).scale(0.2, 0.1, 1).rotateZ(Math.PI / 2).rotateY(k * Math.PI / 2).translate(0, 0.9, 0));
+  const g = merge(cards), p = g.attributes.position, nn = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), l = Math.hypot(x, z) || 1; nn.setXYZ(i, x / l * 0.45, 0.85, z / l * 0.45); }
+  return { trunk, needles: twoSided(g) };
+})();
+const needleMat = enh(std({ map: NEEDLE, alphaTest: 0.45, roughness: 0.85, color: 0xb8c8a0 }), { wind: 0.05, windY: true });
+
+/* ---------- goblin (original design): green warty skin, big pointed ears, hooked nose, slit-pupil eyes, ragged tunic, hood with a drooping tail ---------- */
+const HATS = [0xb5372e, 0x2f6fa8, 0xd9a521, 0x6b3fa0, 0x2f8f5b];
+const GN = (() => {
+  const lean = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.max(0, p.getY(i) - 0.35) * 0.22); g.computeVertexNormals(); return g; };   // hunch forward
+  const tunic = lean(new THREE.LatheGeometry(V2([[0, 0.2], [0.27, 0.22], [0.34, 0.3], [0.36, 0.42], [0.33, 0.56], [0.29, 0.7], [0.23, 0.82], [0.14, 0.9], [0, 0.93]]), 28));
+  const skirt = (() => { const g = new THREE.CylinderGeometry(0.31, 0.38, 0.24, 18, 1, true).translate(0, 0.25, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.2 && i % 2 === 0) p.setY(i, p.getY(i) - 0.08); g.computeVertexNormals(); return twoSided(g); })();
+  const belt = lean(new THREE.TorusGeometry(0.345, 0.028, 6, 32).rotateX(Math.PI / 2).translate(0, 0.42, 0)), pouch = ellip(0.08, 0.22, 0.36, 0.25, 1, 1.15, 0.7, 12, 10);
+  const neck = new THREE.CylinderGeometry(0.1, 0.12, 0.16, 12).translate(0, 0.95, 0.15);
+  const head = blob([
+    { c: [0, 1.13, 0.13], r: [0.23, 0.2, 0.22] }, { c: [0, 1.01, 0.22], r: [0.19, 0.1, 0.15] }, { c: [0, 0.955, 0.3], r: [0.07, 0.06, 0.06] },
+    { c: [0, 1.175, 0.29], r: [0.17, 0.05, 0.07] }, { c: [-0.12, 1.05, 0.28], r: [0.07, 0.06, 0.06] }, { c: [0.12, 1.05, 0.28], r: [0.07, 0.06, 0.06] }
+  ], [0, 1.1, 0.18], 0.06, 40, 28);
+  const nose = sweep([[0, 1.11, 0.34], [0, 1.085, 0.43], [0, 1.035, 0.5], [0, 0.995, 0.515]], [0.06, 0.045, 0.03, 0.012], 10, 3);
+  const ear = (m, inner) => { const g = inner ? ellip(1, m * 0.16, 0.06, 0.028, 0.1, 0.042, 0.014, 12, 8) : sweep([[0, 0, 0], [m * 0.12, 0.04, 0], [m * 0.24, 0.09, 0], [m * 0.36, 0.15, 0]], [0.08, 0.08, 0.05, 0.006], 10, 3).scale(1, 1, 0.35); return g.rotateY(m * 0.3).translate(m * 0.19, 1.11, 0.12); };
+  const eyes = merge([ellip(0.056, -0.088, 1.125, 0.335, 1, 0.82, 0.72, 16, 12), ellip(0.056, 0.088, 1.125, 0.335, 1, 0.82, 0.72, 16, 12)]);
+  const lids = merge([ellip(0.064, -0.088, 1.15, 0.33, 1.05, 0.45, 0.75, 14, 8), ellip(0.064, 0.088, 1.15, 0.33, 1.05, 0.45, 0.75, 14, 8)]);   // heavy lids give a sly look
+  const pupils = merge([ellip(0.018, -0.088, 1.118, 0.37, 0.55, 1.5, 0.5, 8, 6), ellip(0.018, 0.088, 1.118, 0.37, 0.55, 1.5, 0.5, 8, 6)]);
+  const mouth = (() => { const g = new THREE.TorusGeometry(0.075, 0.014, 6, 20, Math.PI * 0.9).rotateZ(Math.PI * 1.05), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) ** 2 * 6); g.computeVertexNormals(); return g.translate(0, 1.07, 0.372); })();
+  const fangs = merge([new THREE.ConeGeometry(0.02, 0.055, 6).translate(-0.04, 1.036, 0.362), new THREE.ConeGeometry(0.02, 0.055, 6).translate(0.04, 1.036, 0.362)]);
+  const hood = merge([
+    twoSided(new THREE.SphereGeometry(0.255, 28, 14, 0, TAU, 0, Math.PI * 0.55).scale(1.08, 1, 1.05).rotateX(-0.45).translate(0, 1.14, 0.1)),
+    sweep([[0, 1.3, -0.02], [0, 1.37, -0.18], [0, 1.31, -0.35], [0, 1.17, -0.44], [0, 1.03, -0.42]], [0.17, 0.12, 0.08, 0.04, 0.008], 16, 4),
+    new THREE.TorusGeometry(0.17, 0.06, 8, 24).rotateX(Math.PI / 2 - 0.25).translate(0, 0.9, 0.12)
+  ]);
+  const sleeve = m => sweep([[0, 0.03, 0], [m * 0.04, -0.1, 0.01], [m * 0.06, -0.2, 0.03]], [0.085, 0.075, 0.07], 10, 3);
+  const arm = m => merge([sweep([[m * 0.05, -0.15, 0.02], [m * 0.07, -0.32, 0.05], [m * 0.07, -0.48, 0.07]], [0.05, 0.04, 0.045], 10, 3), ellip(0.07, m * 0.07, -0.54, 0.08, 0.9, 1.1, 0.8, 12, 10),
+    ...[-1, 0, 1].map(f => sweep([[m * 0.07 + f * 0.03, -0.58, 0.1], [m * 0.07 + f * 0.035, -0.66, 0.12], [m * 0.07 + f * 0.035, -0.7, 0.1]], [0.022, 0.016, 0.004], 6, 2))]);
+  const leg = merge([sweep([[0, 0.02, 0], [0, -0.12, 0.01], [0, -0.22, 0]], [0.065, 0.05, 0.055], 10, 3), ellip(0.1, 0, -0.27, 0.1, 0.85, 0.5, 1.9, 14, 10), sweep([[0, -0.29, 0.22], [0, -0.28, 0.31], [0, -0.25, 0.35]], [0.05, 0.03, 0.008], 8, 2)]);
+  const wrap = new THREE.CylinderGeometry(0.07, 0.075, 0.1, 10).translate(0, -0.19, 0);
+  const leaves = [], o = new THREE.Object3D();
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) {
+    const a = (k / 6 - 0.5) * 3.3 + (r % 2) * 0.22, y = 0.92 - r * 0.17, rad = (r === 0 ? 0.28 : r === 1 ? 0.35 : 0.4) + 0.04, cell = (r + k) % 4;
+    const g = new THREE.PlaneGeometry(0.24, 0.36); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5 + (cell % 2) * 0.5, uv.getY(i) * 0.5 + (cell < 2 ? 0.5 : 0));
+    o.position.set(Math.sin(a) * rad, y - 0.1, -Math.cos(a) * rad + 0.08); o.lookAt(Math.sin(a) * 2, y - 0.7, -Math.cos(a) * 2 + 0.08); o.updateMatrix(); g.applyMatrix4(o.matrix); leaves.push(g);
+  }
+  return { tunic, skirt, belt, pouch, neck, head, lids, nose, earL: ear(-1), earR: ear(1), earInL: ear(-1, true), earInR: ear(1, true), eyes, pupils, mouth, fangs, hood, sleeveL: sleeve(-1), sleeveR: sleeve(1), armL: arm(-1), armR: arm(1), leg, wrap,
+    cloak: merge(leaves), stick: new THREE.CylinderGeometry(0.03, 0.035, 0.62, 7).translate(0, 0.2, 0), wrapT: new THREE.CylinderGeometry(0.05, 0.045, 0.14, 8).translate(0, 0.5, 0) };
+})();
+const gM = {
+  skin: std({ color: 0x93b45a, map: TSKIN, roughness: 0.62 }), inner: std({ color: 0x7a4a3c, roughness: 0.7 }), dark: std({ color: 0x120806, roughness: 0.5 }),
+  eye: std({ color: 0xe2c43a, roughness: 0.2, emissive: 0xc09010, emissiveIntensity: 0.55 }), pupil: std({ color: 0x050403, roughness: 0.15 }), ivory: std({ color: 0xe8dcc0, roughness: 0.4 }),
+  leather: std({ color: 0x3a2618, roughness: 0.62 }), wood: std({ map: BARK.map, color: 0x8a6a4a }), char: std({ color: 0x1a120c, roughness: 1, emissive: 0xff5010, emissiveIntensity: 0.6 }),
+  leaf: std({ map: LEAVES, color: 0xa8d070, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 })
+};
+function makeGnome(hat) {   // the name stays from v1 so the gameplay code is unchanged; it builds a goblin
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const tunicM = std({ color: 0x75603f, map: FELT.map, normalMap: FELT.normal, roughness: 1 }), hatM = std({ color: hat, map: FELT.map, normalMap: FELT.normal, roughness: 0.95 });
+  body.add(mk(GN.tunic, tunicM), mk(GN.skirt, tunicM), mk(GN.belt, gM.leather), mk(GN.pouch, gM.leather), mk(GN.neck, gM.skin), mk(GN.head, gM.skin), mk(GN.lids, gM.skin), mk(GN.nose, gM.skin), mk(GN.earL, gM.skin), mk(GN.earR, gM.skin),
+    mk(GN.earInL, gM.inner), mk(GN.earInR, gM.inner), mk(GN.eyes, gM.eye), mk(GN.pupils, gM.pupil), mk(GN.mouth, gM.dark), mk(GN.fangs, gM.ivory), mk(GN.hood, hatM));
+  const cloak = mk(GN.cloak, gM.leaf); cloak.visible = false; body.add(cloak);
+  const limb = (x, y, z, parts) => { const p = new THREE.Group(); p.position.set(x, y, z); for (const [geo, mat] of parts) p.add(mk(geo, mat)); return p; };
+  const armL = limb(-0.34, 0.8, 0.07, [[GN.sleeveL, tunicM], [GN.armL, gM.skin]]), armR = limb(0.34, 0.8, 0.07, [[GN.sleeveR, tunicM], [GN.armR, gM.skin]]); body.add(armL, armR);
+  const legL = limb(-0.14, 0.32, 0, [[GN.leg, gM.skin], [GN.wrap, gM.leather]]), legR = limb(0.14, 0.32, 0, [[GN.leg, gM.skin], [GN.wrap, gM.leather]]); g.add(legL, legR);
+  const torch = new THREE.Group(); torch.position.set(0.07, -0.56, 0.08); torch.rotation.x = 1.15; torch.add(mk(GN.stick, gM.wood), mk(GN.wrapT, gM.char));
+  const flame = makeFlame(0.3, 0.62, 3.2); flame.position.y = 0.58; torch.add(flame); torch.visible = false; armR.add(torch);
+  g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.castShadow = o.receiveShadow = true; });
+  g.userData = { body, armL, armR, legL, legR, torch, flame, tunicM, hatM, cloak };
+  return g;
+}
+function setCloak(g, on) { g.userData.tunicM.color.setHex(on ? 0x5a7a3c : 0x75603f); g.userData.cloak.visible = !!on; }
+function animGnome(g, speed, t, crouch, torchOn) {
+  const u = g.userData, m = clamp(speed / 5, 0, 1.4), sw = Math.sin(t * (7 + m * 4)) * 0.9 * Math.min(1, m);
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.7; u.armR.rotation.x = torchOn ? -0.9 : sw * 0.7;
+  u.body.position.y = Math.abs(sw) * 0.05 - (crouch ? 0.14 : 0); u.body.scale.y = lerp(u.body.scale.y, crouch ? 0.74 : 1, 0.25); u.body.rotation.x = crouch ? 0.25 : m * 0.08;
+  u.torch.visible = torchOn; if (torchOn) u.flame.scale.setScalar(0.85 + Math.sin(t * 23) * 0.15 + Math.sin(t * 37) * 0.1);
+}
+function makeLabel(text) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.font = 'bold 30px Georgia'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillText(text, 130, 43); x.fillStyle = '#f2e6c8'; x.fillText(text, 128, 41); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); s.scale.set(2.2, 0.55, 1); s.position.y = 2.5; return s; }
+
+/* ---------- troll (original design): hunched, fused lumpy hide, long arms with hands, big nose, tusks, tail, moss hair, plants on its back ---------- */
+const WANDER = 0, ALERT = 1, CHASE = 2, SWING = 3, SEARCH = 4;
+const TROLLG = (() => {
+  const torso = displace(blob([
+    { c: [0, 0.8, -0.2], r: [4.0, 3.0, 3.4] }, { c: [0, 3.0, 1.2], r: [4.4, 3.6, 3.8] }, { c: [0, 6.0, 0.6], r: [5.0, 3.6, 3.9] },
+    { c: [0, 8.0, -1.3], r: [5.4, 3.4, 4.0] }, { c: [0, 9.6, -2.0], r: [3.6, 2.4, 3.0] },
+    { c: [-5.0, 8.4, 0.6], r: [3.0, 2.7, 2.8] }, { c: [5.0, 8.4, 0.6], r: [3.0, 2.7, 2.8] }, { a: [0, 8.2, 1.5], b: [0, 9.0, 4.0], r: [2.6, 2.1] }
+  ], [0, 5, 0.3], 1.6, 72, 54), 0.45, 0.28, 1, 0.12);
+  const tail = displace(sweep([[0, 1.5, -3.0], [0, 0, -6], [0.3, -3, -8.5], [0.8, -6.5, -10], [1.2, -8.8, -10.6]], [1.7, 1.35, 1.0, 0.7, 0.45], 14), 0.15, 0.6, 2);
+  const head = displace(blob([
+    { c: [0, 0.7, -0.6], r: [2.1, 1.9, 2.2] }, { c: [0, 1.05, 1.0], r: [2.0, 0.75, 1.0] }, { c: [0, -0.8, 0.6], r: [2.2, 1.25, 1.9] },
+    { c: [-1.25, -0.1, 1.0], r: [0.95, 0.85, 0.9] }, { c: [1.25, -0.1, 1.0], r: [0.95, 0.85, 0.9] },
+    { c: [-2.2, 0.4, -0.5], r: [0.45, 1.1, 0.7] }, { c: [2.2, 0.4, -0.5], r: [0.45, 1.1, 0.7] }, { c: [0, -1.6, 1.4], r: [1.6, 0.5, 0.9] }
+  ], [0, 0, 0.4], 0.6, 64, 48), 0.16, 0.6, 7, 0.05);
+  const nose = displace(merge([
+    sweep([[0, 0.8, 1.5], [0, 0.25, 2.75], [0, -0.55, 3.95], [0, -1.3, 4.75], [0, -1.8, 4.95]], [0.6, 0.78, 0.95, 1.05, 0.9], 18, 4),
+    ellip(1, 0, -1.8, 4.85, 1.3, 1.15, 1.15, 26, 18), ellip(1, -0.82, -1.6, 4.3, 0.62, 0.52, 0.62, 14, 10), ellip(1, 0.82, -1.6, 4.3, 0.62, 0.52, 0.62, 14, 10),
+    ellip(1, 0.5, -0.95, 5.6, 0.26, 0.24, 0.24, 10, 8), ellip(1, -0.35, 0.1, 3.75, 0.18, 0.16, 0.16, 8, 6)
+  ]), 0.08, 0.9, 11, 0.03);
+  const nostrils = merge([ellip(1, -0.45, -2.72, 4.85, 0.3, 0.13, 0.24, 10, 8), ellip(1, 0.45, -2.72, 4.85, 0.3, 0.13, 0.24, 10, 8)]);
+  const tusk = m => sweep([[m * 0.75, -1.3, 1.9], [m * 0.95, -0.6, 2.3], [m * 1.08, 0.1, 2.35], [m * 1.0, 0.55, 2.1]], [0.32, 0.25, 0.15, 0.03], 10, 3);
+  const arm = m => displace(merge([
+    sweep([[0, 0.4, 0], [m * 0.4, -3, -0.4], [m * 0.6, -6.2, -0.6], [m * 0.5, -9.2, 0.4], [m * 0.3, -12.2, 1.6], [m * 0.2, -13.6, 2.2]], [2.3, 2.0, 1.65, 2.1, 2.05, 1.75], 18),
+    ellip(1, m * 0.1, -14.6, 2.5, 2.2, 1.7, 1.6, 22, 16),
+    ...[-1, 0, 1].map(f => sweep([[m * (0.1 + f * 1.05), -15.3, 3.0], [m * (0.1 + f * 1.2), -16.4, 3.6], [m * (0.1 + f * 1.25), -17.1, 3.2], [m * (0.1 + f * 1.25), -17.4, 2.4]], [0.75, 0.66, 0.52, 0.26], 12, 3)),
+    sweep([[m * 1.6, -14.0, 3.2], [m * 2.3, -15.0, 3.9], [m * 2.1, -16.0, 4.2]], [0.7, 0.58, 0.28], 10, 3)
+  ]), 0.28, 0.4, 3 + m, 0.06);
+  const leg = m => displace(merge([
+    sweep([[0, 0.8, 0], [m * 0.2, -2.5, 0.8], [m * 0.1, -4.8, 1.3], [0, -7.0, 0.4], [0, -8.4, 0.2]], [2.3, 2.1, 1.75, 1.45, 1.35], 16),
+    ellip(1, 0, -9.1, 1.1, 1.9, 0.85, 2.7, 20, 14), ellip(1, 0, -8.7, -0.4, 1.4, 0.9, 1.3, 16, 12),
+    ...[-1, 0, 1].map(f => sweep([[m * f * 0.8, -9.2, 3.0], [m * f * 0.9, -9.5, 3.9], [m * f * 0.9, -9.75, 4.4]], [0.58, 0.46, 0.24], 10, 3))
+  ]), 0.2, 0.45, 5 + m, 0.05);
+  const frond = new THREE.PlaneGeometry(0.9, 2.4, 1, 6).translate(0, 1.2, 0); { const p = frond.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 2.4; p.setZ(i, y * y * 1.1); p.setY(i, y * 2.4 * (1 - y * 0.3)); } frond.computeVertexNormals(); }
+  return { torso, tail, head, nose, nostrils, tusks: merge([tusk(-1), tusk(1)]), eyes: merge([ellip(0.3, -0.98, 0.45, 1.72, 1, 1, 1), ellip(0.3, 0.98, 0.45, 1.72, 1, 1, 1)]), armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1), frond, tuft: tuftGeo(3, 2), hang: tuftGeo(2, 3).rotateX(Math.PI), stem: new THREE.CylinderGeometry(0.12, 0.16, 1, 8).translate(0, 0.5, 0) };
+})();
+const ivoryMat = std({ color: 0xe8dcc0, roughness: 0.45 }), nostrilMat = std({ color: 0x0c0806, roughness: 0.8 });
+const tuftMossMat = enh(std({ map: GRASS, alphaTest: 0.45, color: 0x56763a, roughness: 0.9 }), { wind: 0.12 });
+const TROLL_TINT = [0x8a8a76, 0x7a6e5c, 0x8d877a];
+function makeTroll(i) {
+  const g = new THREE.Group(), body = new THREE.Group(); body.position.y = 10; g.add(body);
+  const skin = enh(std({ color: TROLL_TINT[i % 3], roughness: 0.95 }), { tri: { map: TSKIN, scale: 0.32, space: 'object', bump: 2.4, gain: 1.65 }, moss: { space: 'object', lo: 0.62, hi: 0.9, amt: 0.95, scale: 0.45 } });
+  const add = (par, geo, mat, x = 0, y = 0, z = 0) => { const m = mk(geo, mat, x, y, z); m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+  add(body, TROLLG.torso, skin); add(body, TROLLG.tail, skin);
+  const head = new THREE.Group(); head.position.set(0, 9.3, 4.6); body.add(head);
+  add(head, TROLLG.head, skin); add(head, TROLLG.nose, skin); add(head, TROLLG.tusks, ivoryMat); head.add(mk(TROLLG.nostrils, nostrilMat));
+  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa030).multiplyScalar(5), fog: false }); head.add(mk(TROLLG.eyes, eyeMat));
+  for (const x of [-0.98, 0.98]) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.3, fog: false })); s.material.color = eyeMat.color; s.scale.setScalar(2.4); s.position.set(x, 0.45, 2.0); head.add(s); }
+  const limb = (x, y, z, geo, par) => { const p = new THREE.Group(); p.position.set(x, y, z); add(p, geo, skin); par.add(p); return p; };
+  const armL = limb(-5.9, 8.2, 0.8, TROLLG.armL, body), armR = limb(5.9, 8.2, 0.8, TROLLG.armR, body); armL.rotation.z = -0.12; armR.rotation.z = 0.12;
+  const legL = limb(-2.7, 10, -0.2, TROLLG.legL, g), legR = limb(2.7, 10, -0.2, TROLLG.legR, g);
+  // moss hair, a beard of hanging moss, moss on the forearms
+  const tufts = (par, list, geo, s) => { for (const [x, y, z, k = 1] of list) { const m = mk(geo, tuftMossMat, x, y, z); m.scale.set(s * k, s * k * 1.15, s * k); m.rotation.y = x * 1.7 + z; par.add(m); } };
+  tufts(head, [[0, 2.2, -0.8], [-0.9, 2.0, -0.3, 0.8], [0.9, 2.0, -0.4, 0.85], [0, 2.3, 0.2, 0.7], [-1.4, 1.5, -1.2, 0.7], [1.4, 1.6, -1.3, 0.7]], TROLLG.tuft, 1.8);
+  tufts(body, [[0, 11.7, -1.5, 1.2], [-2.4, 11.0, -1.2], [2.3, 11.1, -1.6], [-4.4, 10.3, 0.5, 0.9], [4.5, 10.2, 0.4, 0.9], [-1.2, 11.5, 0.6, 0.8], [1.6, 11.6, -2.8], [0, 10.6, -4.2, 0.9]], TROLLG.tuft, 2.2);
+  tufts(head, [[0, -1.9, 1.7], [-1.0, -1.6, 1.3, 0.8], [1.0, -1.6, 1.4, 0.8]], TROLLG.hang, 1.6);
+  tufts(armL, [[-0.6, -5.5, -1.8], [-0.2, -9.0, -1.4, 0.9], [-0.9, -11.5, -0.6, 0.8]], TROLLG.hang, 1.7); tufts(armR, [[0.6, -5.5, -1.8], [0.2, -9.0, -1.4, 0.9], [0.9, -11.5, -0.6, 0.8]], TROLLG.hang, 1.7);
+  // a sapling, ferns and mushrooms growing out of the hump
+  const sap = new THREE.Group(); sap.position.set(-1.6, 11.0, -2.2); sap.rotation.z = 0.15; sap.scale.setScalar(6.5); sap.add(mk(SAPLING.trunk, barkMat), mk(SAPLING.needles, needleMat)); body.add(sap);
+  for (let k = 0; k < 6; k++) { const f = mk(TROLLG.frond, fernMat, 1.9, 11.0, -1.0); f.rotation.set(0.5, k * TAU / 6, 0, 'YXZ'); f.scale.setScalar(1.2); body.add(f); }
+  [[2.9, 10.4, 0.2, 1.0], [3.5, 9.9, 0.9, 0.7], [2.4, 10.9, -0.6, 0.55]].forEach(([x, y, z, s]) => { add(body, TROLLG.stem, stemMat, x, y, z).scale.set(s, s * 1.4, s); const c = add(body, capG, capMat, x, y + s * 1.3, z); c.scale.set(s * 0.9, s * 0.5, s * 0.9); });
+  g.userData = { body, head, armL, armR, legL, legR, eyeMat };
+  return g;
+}
+const trolls = [];
+for (let i = 0; i < 3; i++) {
+  let x = 0, z = 0; for (let k = 0; k < 40; k++) { const a = i * TAU / 3 + 0.9 + rr(-0.3, 0.3), d = rr(85, 125); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 8)) break; }
+  const g = makeTroll(i); g.scale.setScalar(rr(0.92, 1.12)); scene.add(g);
+  trolls.push({ g, x, z, nx: x, nz: z, yaw: R() * TAU, nyaw: 0, state: WANDER, aware: 0, tx: x, tz: z, timer: 0, lost: 0, fear: 0, phase: i, step: 0, mv: 0, swingT: 0, hitDone: false, target: null, lk: [x, z], focus: [0, 0], px: x, pz: z });
+}
+
+
+/* ---------- fallen giant logs and pine saplings: they collide, so they use their own seed (RL) and are the same for every player ---------- */
+const clearOf = (x, z, pad) => !inTree(x, z, pad) && Math.hypot(x, z) > 16 && !embers.some(e => Math.hypot(e.x - x, e.z - z) < pad + 6) && !resources.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (pad + 1.2) ** 2) && !rocks.some(o => Math.hypot(o.x - x, o.z - z) < o.s + pad);
+const segD = (l, x, z) => { const t = clamp((x - l.x) * l.dx + (z - l.z) * l.dz, -l.len / 2, l.len / 2); return Math.hypot(x - l.x - l.dx * t, z - l.z - l.dz * t); };
+const logs = [], saplings = [];
+const sapBarkMat = enh(std({ map: BARK.map, normalMap: BARK.normal, color: 0xc8b0a0, roughness: 0.95 }), { moss: { space: 'world', lo: 0.5, hi: 0.85, amt: 0.7, scale: 0.6 } });
+for (let tries = 0; tries < 400 && logs.length < 10; tries++) {
+  const a = RL() * TAU, d = 28 + RL() * 125, x = Math.cos(a) * d, z = Math.sin(a) * d, dir = RL() * TAU, len = 16 + RL() * 18, r = 1.0 + RL() * 1.0, dx = Math.cos(dir), dz = Math.sin(dir);
+  let ok = d + len / 2 < WORLD_R - 4;
+  for (let s = -len / 2; ok && s <= len / 2; s += 1.5) ok = clearOf(x + dx * s, z + dz * s, r + 0.6) && !logs.some(l => segD(l, x + dx * s, z + dz * s) < l.r + r + 4);
+  if (ok) { logs.push({ x, z, dx, dz, len, r }); for (let s = -len / 2; s <= len / 2 + 0.01; s += 1.4) obstacles.push({ x: x + dx * s, z: z + dz * s, r: r * 0.95 }); }
+}
+for (let tries = 0; tries < 500 && saplings.length < 40; tries++) {
+  const a = RL() * TAU, d = 14 + RL() * 145, h = 6 + RL() * 10, rot = RL() * TAU, x = Math.cos(a) * d, z = Math.sin(a) * d;
+  if (d < WORLD_R - 3 && clearOf(x, z, 2.5) && !logs.some(l => segD(l, x, z) < l.r + 3) && !saplings.some(s => Math.hypot(s.x - x, s.z - z) < 7)) { saplings.push({ x, z, h, rot }); obstacles.push({ x, z, r: 0.25 + h * 0.02 }); }
+}
+{
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 26, 14, false), p = cyl.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const rr0 = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x), end = Math.abs(v.y) > 0.499;
+    if (end) v.y += Math.sign(v.y) * (vnoise2(Math.cos(a) * 3 + v.y * 9, Math.sin(a) * 3) - 0.5) * 0.06 * rr0;   // splintered ends
+    else { const k = 1 + (fbm3(Math.cos(a) * 1.5, v.y * 5, Math.sin(a) * 1.5, 3) - 0.5) * 0.22; v.x *= k; v.z *= k; }
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  cyl.computeVertexNormals();
+  const lb = BARK.map.clone(), ln = BARK.normal.clone(); lb.repeat.set(2, 3); ln.repeat.set(2, 3); lb.needsUpdate = ln.needsUpdate = true;
+  const logMat = enh(std({ map: lb, normalMap: ln, normalScale: new THREE.Vector2(1.4, 1.4), color: 0xb8a898, roughness: 0.95 }), { moss: { space: 'world', lo: 0.25, hi: 0.6, amt: 1, scale: 0.4 } }), ringMat = std({ map: RINGS, color: 0xd8b898, roughness: 0.9 });
+  const lm = new THREE.InstancedMesh(cyl, [logMat, ringMat, ringMat], logs.length), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  logs.forEach((l, i) => {
+    a.set(l.x - l.dx * l.len / 2, 0, l.z - l.dz * l.len / 2); b.set(l.x + l.dx * l.len / 2, 0, l.z + l.dz * l.len / 2); a.y = GY(a.x, a.z) + l.r * 0.45; b.y = GY(b.x, b.z) + l.r * 0.45;
+    dummy.position.copy(a).add(b).multiplyScalar(0.5); dummy.quaternion.copy(q.setFromUnitVectors(Y, b.clone().sub(a).normalize())); dummy.scale.set(l.r, l.len + l.r * 0.3, l.r); dummy.updateMatrix(); lm.setMatrixAt(i, dummy.matrix);
+  });
+  dummy.quaternion.identity(); lm.castShadow = lm.receiveShadow = true; scene.add(lm);
+  const st = new THREE.InstancedMesh(SAPLING.trunk, sapBarkMat, Math.max(1, saplings.length)), sn = new THREE.InstancedMesh(SAPLING.needles, needleMat, Math.max(1, saplings.length));
+  saplings.forEach((s, i) => { dummy.position.set(s.x, GY(s.x, s.z) - 0.2, s.z); dummy.rotation.set(0, s.rot, 0); dummy.scale.setScalar(s.h); dummy.updateMatrix(); st.setMatrixAt(i, dummy.matrix); sn.setMatrixAt(i, dummy.matrix); });
+  st.castShadow = sn.castShadow = st.receiveShadow = sn.receiveShadow = true; scene.add(st, sn);
+}
+
+/* ---------- depth: a ring of distant trunks past the edge, dead branch stubs, a high canopy that dapples the light ---------- */
+let canopyMat, leafMat, glowCapMat, flowerHeadMat, shafts, motes;
+{
+  const ring = [];
+  for (let tries = 0; tries < 900 && ring.length < 56; tries++) { const a = RD() * TAU, r = rd(6, 14), d = WORLD_R + 6 + r * 1.6 + RD() * 140, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!trees.some(t => Math.hypot(t.x - x, t.z - z) < t.r * 1.5 + r * 1.5 + 12) && !ring.some(t => Math.hypot(t.x - x, t.z - z) < t.r * 1.5 + r * 1.5 + 12)) ring.push({ x, z, r }); }
+  const rm = new THREE.InstancedMesh(TGLO, barkMat, ring.length);
+  ring.forEach((t, i) => { dummy.position.set(t.x, H(t.x, t.z) - 2, t.z); dummy.rotation.set(0, RD() * TAU, 0); dummy.scale.set(t.r, 1, t.r); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
+  rm.receiveShadow = true; scene.add(rm);
+  const all = trees.concat(ring), stubs = [], cards = [];
+  for (const t of all) {
+    const by = H(t.x, t.z) - 2, k = t.r / 10;
+    for (let i = 0, n = 3 + ((RD() * 4) | 0); i < n; i++) stubs.push([t, by + rd(26, 100), RD() * TAU, rd(2.5, 7) * k, rd(0.5, 0.95) * k, rd(0.1, 0.5)]);
+    for (let i = 0; i < 9; i++) cards.push([t, by + rd(115, 210), RD() * TAU, rd(28, 58), rd(0.12, 0.42)]);
+  }
+  const sm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 1, 1, 7, 1).translate(0, 0.5, 0), std({ map: BARK.map, normalMap: BARK.normal, color: 0x9a8676 }), stubs.length), dir = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  stubs.forEach(([t, y, a, len, rad, dr], i) => { dummy.position.set(t.x + Math.cos(a) * t.r * 0.92, y, t.z + Math.sin(a) * t.r * 0.92); dummy.quaternion.setFromUnitVectors(Y, dir.set(Math.cos(a) * Math.cos(dr), -Math.sin(dr), Math.sin(a) * Math.cos(dr))); dummy.scale.set(rad, len, rad); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); });
+  dummy.quaternion.identity(); sm.castShadow = true; scene.add(sm);
+  canopyMat = std({ map: NEEDLE, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x5a6e50, roughness: 1 });
+  const cm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateX(-Math.PI / 2), canopyMat, cards.length);
+  cards.forEach(([t, y, a, len, dr], i) => { dummy.position.set(t.x + Math.cos(a) * t.r * 0.8, y, t.z + Math.sin(a) * t.r * 0.8); dummy.rotation.set(0, -a, -dr, 'YXZ'); dummy.scale.set(len, 1, len * 0.5); dummy.updateMatrix(); cm.setMatrixAt(i, dummy.matrix); });
+  dummy.rotation.set(0, 0, 0, 'XYZ'); cm.castShadow = true; scene.add(cm);
+}
+
+/* ---------- small things on the forest floor: white flowers, fallen leaves, glowing mushrooms ---------- */
+{
+  const spot = (minD, pad) => { for (let i = 0; i < 40; i++) { const a = RD() * TAU, d = Math.sqrt(lerp(minD * minD, (WORLD_R - 4) ** 2, RD())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, pad)) return [x, z]; } return [0, 0]; };
+  const fl = [];
+  for (let p = 0; p < 40; p++) { const [cx, cz] = spot(8, 2); for (let i = 0, n = 8 + ((RD() * 10) | 0); i < n; i++) { const a = RD() * TAU, d = Math.sqrt(RD()) * 3; fl.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d, rd(0.7, 1.4), RD() * TAU, rd(-0.25, 0.25), rd(-0.25, 0.25), rd(0.8, 1.2)]); } }
+  flowerHeadMat = std({ map: FLOWER, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, emissive: 0xffffff, emissiveMap: FLOWER, emissiveIntensity: 0 });
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.026, 1, 5).translate(0, 0.5, 0), std({ color: 0x4a6a2a, roughness: 0.8 }), fl.length), heads = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.44, 0.44).rotateX(-Math.PI / 2), flowerHeadMat, fl.length);
+  const top = new THREE.Vector3();
+  fl.forEach(([x, z, h, ry, tx, tz, s], i) => {
+    const y = GY(x, z) - 0.05; dummy.position.set(x, y, z); dummy.rotation.set(tx * 0.4, ry, tz * 0.4); dummy.scale.set(1, h, 1); dummy.updateMatrix(); stems.setMatrixAt(i, dummy.matrix);
+    top.set(0, h, 0).applyEuler(dummy.rotation); dummy.position.set(x + top.x, y + top.y, z + top.z); dummy.rotation.set(tx, ry, tz); dummy.scale.setScalar(s); dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix);
+  });
+  stems.userData = heads.userData = { full: fl.length, kind: 'decor' }; tierMeshes.push(stems, heads); stems.receiveShadow = heads.receiveShadow = true; scene.add(stems, heads);
+
+  const NL = 5200, lg = new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2), cells = new Float32Array(NL * 2);
+  leafMat = enh(std({ map: LEAVES, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 }), { key: 'leaf', vHead: '\nattribute vec2 aCell;', vUv: '#ifdef USE_MAP\n vMapUv = vMapUv * 0.5 + aCell;\n#endif' });
+  const lm = new THREE.InstancedMesh(lg, leafMat, NL), c = new THREE.Color();
+  for (let i = 0; i < NL; i++) {
+    let x = 0, z = 0; for (let k = 0; k < 8; k++) { const a = RD() * TAU, d = Math.sqrt(RD()) * (WORLD_R - 2); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 0.3)) break; }
+    dummy.position.set(x, GY(x, z) + 0.05, z); dummy.rotation.set(rd(-0.25, 0.25), RD() * TAU, rd(-0.25, 0.25)); dummy.scale.setScalar(rd(0.6, 1.35)); dummy.updateMatrix(); lm.setMatrixAt(i, dummy.matrix);
+    const cell = (RD() * 4) | 0; cells[i * 2] = (cell % 2) * 0.5; cells[i * 2 + 1] = cell < 2 ? 0.5 : 0; lm.setColorAt(i, c.setScalar(rd(0.65, 1.1)));
+  }
+  lg.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2)); lm.instanceColor.needsUpdate = true; lm.receiveShadow = true; lm.userData = { full: NL, kind: 'decor' }; tierMeshes.push(lm); scene.add(lm);
+
+  glowCapMat = std({ color: 0xa8e0d8, emissive: 0x2fe0c8, emissiveIntensity: 0.4, roughness: 0.5 });
+  const gc = [];
+  for (let k = 0; k < 70; k++) {
+    let x, z; if (k % 3 === 2 && logs.length) { const l = logs[k % logs.length], s = rd(-0.45, 0.45) * l.len, side = RD() < 0.5 ? -1 : 1; x = l.x + l.dx * s - l.dz * side * (l.r + 0.4); z = l.z + l.dz * s + l.dx * side * (l.r + 0.4); }
+    else { const t = trees[k % trees.length], a = RD() * TAU, d = t.cr + rd(0.2, 2.5); x = t.x + Math.cos(a) * d; z = t.z + Math.sin(a) * d; }
+    for (let i = 0, n = 3 + ((RD() * 5) | 0); i < n; i++) gc.push([x + rd(-0.7, 0.7), z + rd(-0.7, 0.7), rd(0.25, 0.65), rd(0.12, 0.3)]);
+  }
+  const gs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 1, 6).translate(0, 0.5, 0), stemMat, gc.length), gp = new THREE.InstancedMesh(new THREE.LatheGeometry(V2([[0.1, 0.06], [0.9, 0.05], [1.02, 0.15], [0.86, 0.55], [0.5, 0.88], [0, 1]]), 10), glowCapMat, gc.length);
+  gc.forEach(([x, z, h, r], i) => { const y = GY(x, z) - 0.05; dummy.rotation.set(rd(-0.2, 0.2), RD() * 6, rd(-0.2, 0.2)); dummy.position.set(x, y, z); dummy.scale.set(r * 0.6, h, r * 0.6); dummy.updateMatrix(); gs.setMatrixAt(i, dummy.matrix); dummy.position.set(x, y + h * 0.95, z); dummy.scale.set(r, r * 0.6, r); dummy.updateMatrix(); gp.setMatrixAt(i, dummy.matrix); });
+  dummy.rotation.set(0, 0, 0); gs.receiveShadow = gp.receiveShadow = true; scene.add(gs, gp);
+}
+
+/* ---------- light shafts slanting down from the canopy, and dust drifting in the air ---------- */
+{
+  const n = 36, m = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.time, uDir: U.sunDir, uCol: { value: new THREE.Color() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: `uniform vec3 uDir; varying vec2 vUv; varying float vDist; varying float vSeed; varying float vNear;
+    void main() { vec3 base = instanceMatrix[3].xyz; float W = length( instanceMatrix[0].xyz ); float L = length( instanceMatrix[1].xyz );
+      vec3 ax = normalize( uDir ); vec3 p0 = base + ax * L * position.y; vec3 side = normalize( cross( ax, cameraPosition - p0 ) );
+      vec3 wp = p0 + side * W * position.x * ( 1.0 + position.y * 0.8 );
+      vUv = vec2( position.x + 0.5, position.y ); vDist = length( cameraPosition - wp ); vNear = smoothstep( W * 1.5 + 1.0, W * 1.5 + 12.0, length( cross( cameraPosition - base, ax ) ) ); vSeed = fract( base.x * 0.137 + base.z * 0.071 );
+      gl_Position = projectionMatrix * viewMatrix * vec4( wp, 1.0 ); }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uTime; varying vec2 vUv; varying float vDist; varying float vSeed; varying float vNear;
+    void main() { float e = sin( vUv.x * 3.14159 ); e *= e;
+      float st = 0.6 + 0.4 * sin( vUv.x * 17.0 + vSeed * 40.0 + uTime * 0.15 ) * sin( vUv.x * 6.0 - vSeed * 13.0 + uTime * 0.07 );
+      float fy = smoothstep( 0.0, 0.06, vUv.y ) * ( 1.0 - smoothstep( 0.3, 1.0, vUv.y ) );
+      float fd = vNear * ( 1.0 - smoothstep( 80.0, 150.0, vDist ) );
+      gl_FragColor = vec4( uCol * e * st * fy * fd, 1.0 );
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  });
+  shafts = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 1, 8).translate(0, 0.5, 0), m, n);
+  for (let i = 0; i < n; i++) { let x = 0, z = 0; for (let k = 0; k < 20; k++) { const a = RD() * TAU, d = Math.sqrt(RD()) * 150; x = Math.cos(a) * d; z = Math.sin(a) * d; if (!inTree(x, z, 4)) break; } dummy.position.set(x, GY(x, z) - 0.5, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(rd(2.5, 7), 110, 1); dummy.updateMatrix(); shafts.setMatrixAt(i, dummy.matrix); }
+  shafts.frustumCulled = false; shafts.renderOrder = 6; scene.add(shafts);
+  const nm = 700, pa = new Float32Array(nm * 3); for (let i = 0; i < nm * 3; i++) pa[i] = RD();
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+  motes = new THREE.Points(mg, new THREE.ShaderMaterial({
+    uniforms: { uTime: U.time, uPx: U.px, uCol: { value: new THREE.Color() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: `uniform float uTime; uniform float uPx; varying float vA;
+    void main() { const float B = 26.0; vec3 p = position * B + vec3( uTime * 0.21, uTime * 0.05, uTime * 0.13 ) + 0.6 * vec3( sin( uTime * 0.31 + position.y * 20.0 ), sin( uTime * 0.23 + position.x * 17.0 ), cos( uTime * 0.27 + position.z * 13.0 ) );
+      p = mod( p - cameraPosition + B * 0.5, B ) + cameraPosition - B * 0.5;
+      vec4 mv = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * mv; float d = - mv.z;
+      gl_PointSize = max( 1.0, 0.008 * uPx / max( d, 0.1 ) ); vA = smoothstep( B * 0.5, B * 0.2, d ) * smoothstep( 0.4, 1.6, d ) * ( 0.4 + 0.6 * fract( position.x * 91.7 ) ); }`,
+    fragmentShader: `uniform vec3 uCol; varying float vA; void main() { float d = length( gl_PointCoord - 0.5 ); gl_FragColor = vec4( uCol, smoothstep( 0.5, 0.0, d ) * vA );
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  }));
+  motes.frustumCulled = false; motes.renderOrder = 7; scene.add(motes);
+}
+
+
+/* ---------- camp pieces: woven twig walls, plank floors, moss-thatch roofs, stone-ringed campfires, moss beds ---------- */
+const PIECES = [
+  { n: 'Twig wall', d: 'Blocks your path, not a troll.', cost: { twig: 2 } },
+  { n: 'Bark floor', d: 'A dry place to stand.', cost: { twig: 1, moss: 1 } },
+  { n: 'Moss roof', d: 'Hides you and holds warmth.', cost: { twig: 1, moss: 2 } },
+  { n: 'Campfire', d: 'Warmth, light, and trolls keep away.', cost: { twig: 3, pebble: 3, resin: 1 } },
+  { n: 'Moss bed', d: 'You wake here if you fall.', cost: { moss: 5 } }
+];
+const rep = (t, x, y) => { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; };
+const pG = (() => {
+  const g = {
+    panel: new THREE.BoxGeometry(2.9, 3.75, 0.16), pole: new THREE.CylinderGeometry(0.1, 0.14, 4.0, 8), rail: new THREE.CylinderGeometry(0.075, 0.085, 3.05, 7),
+    floor: new THREE.BoxGeometry(3, 0.9, 3), roof: new THREE.ConeGeometry(2.55, 1.45, 4, 3), post: new THREE.CylinderGeometry(0.08, 0.1, 3.2, 6),
+    log: new THREE.CylinderGeometry(0.13, 0.16, 1.5, 8), ash: new THREE.CircleGeometry(1.05, 20), coals: new THREE.SphereGeometry(0.55, 14, 6, 0, TAU, 0, Math.PI / 2),
+    bed: new THREE.BoxGeometry(1.5, 0.36, 2.3, 6, 2, 8), pillow: new THREE.SphereGeometry(0.5, 14, 8), side: new THREE.CylinderGeometry(0.09, 0.1, 2.5, 6)
+  };
+  g.rail.rotateZ(Math.PI / 2); g.roof.rotateY(Math.PI / 4); g.log.rotateZ(Math.PI / 2); g.ash.rotateX(-Math.PI / 2); g.side.rotateX(Math.PI / 2);
+  g.coals.scale(1, 0.32, 1); displace(g.coals, 0.04, 3, 5); displace(g.bed, 0.05, 1.6, 9, 0.015); displace(g.pillow, 0.04, 2, 3);
+  return g;
+})();
+const pM = {
+  twig: std({ map: rep(TWIG.map, 1.2, 1.6), normalMap: rep(TWIG.normal, 1.2, 1.6), normalScale: new THREE.Vector2(0.8, 0.8), color: 0xffffff, roughness: 0.95 }),
+  bark: std({ map: rep(BARK.map, 0.5, 0.4), normalMap: rep(BARK.normal, 0.5, 0.4), color: 0xb09a86, roughness: 0.95 }),
+  plank: std({ map: PLANK.map, normalMap: PLANK.normal, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xd0b8a0, roughness: 0.85 }),
+  thatch: std({ map: rep(THATCH.map, 3, 1.2), normalMap: rep(THATCH.normal, 3, 1.2), normalScale: new THREE.Vector2(1.6, 1.6), color: 0xffffff, roughness: 1, side: THREE.DoubleSide }),
+  moss: std({ map: rep(MOSS.map, 1.5, 2), normalMap: rep(MOSS.normal, 1.5, 2), color: 0xd8e8c0, roughness: 1 }),
+  pillow: std({ map: FELT.map, normalMap: FELT.normal, color: 0x9c8e74, roughness: 0.95 }),
+  ash: std({ color: 0x24201c, roughness: 1, map: NOISE }),
+  coals: std({ color: 0x1a0e08, roughness: 0.8, emissive: new THREE.Color(1, 0.32, 0.08), emissiveMap: NOISE, emissiveIntensity: 2.4 })
+};
+function makePiece(t, ghost) {
+  const g = new THREE.Group();
+  if (t === 0) { g.add(mk(pG.panel, pM.twig, 0, 0.975, 0), mk(pG.pole, pM.bark, -1.42, 1.1, 0), mk(pG.pole, pM.bark, 1.42, 1.1, 0), mk(pG.rail, pM.bark, 0, 2.7, 0.11), mk(pG.rail, pM.bark, 0, 0.8, 0.11)); }
+  else if (t === 1) g.add(mk(pG.floor, pM.plank, 0, -0.22, 0));
+  else if (t === 2) { g.add(mk(pG.roof, pM.thatch, 0, 3.75, 0)); for (const [x, z] of [[-1.42, -1.42], [1.42, -1.42], [-1.42, 1.42], [1.42, 1.42]]) g.add(mk(pG.post, pM.bark, x, 1.55, z)); }
+  else if (t === 3) {
+    for (let k = 0; k < 8; k++) { const s = mk(rockG, rockMat, Math.cos(k * 0.785) * 0.82, 0.08, Math.sin(k * 0.785) * 0.82); s.scale.set(0.27, 0.2, 0.24); s.rotation.set(k, k * 2.3, k * 0.7); g.add(s); }
+    g.add(mk(pG.ash, pM.ash, 0, 0.03, 0), mk(pG.coals, pM.coals, 0, 0.02, 0));
+    for (let k = 0; k < 3; k++) { const l = mk(pG.log, pM.bark, Math.cos(k * 2.09) * 0.2, 0.32, Math.sin(k * 2.09) * 0.2); l.rotation.set(0, -k * 2.09, 0.55); l.rotation.order = 'YZX'; g.add(l); }
+    if (!ghost) { const f = makeFlame(0.95, 1.75, 4.2); f.position.y = 0.15; g.add(f); g.userData.flame = f; const sp = makeSparks(36); sp.position.y = 0.35; g.add(sp); }
+  }
+  else { g.add(mk(pG.bed, pM.moss, 0, 0.2, 0), mk(pG.side, pM.bark, -0.78, 0.12, 0), mk(pG.side, pM.bark, 0.78, 0.12, 0)); const p = mk(pG.pillow, pM.pillow, 0, 0.46, -0.78); p.scale.set(1.15, 0.3, 0.5); g.add(p); }
+  if (ghost) g.traverse(o => { if (o.isMesh) o.material = ghost; });
+  else g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.castShadow = o.receiveShadow = true; });
+  return g;
+}
+// fires and beds sit on the visual ground, or on a floor at the same spot (visual only; the piece keeps its saved y)
+function seatPieces() {
+  const all = myPieces.concat(orphanPieces); for (const r of remotes.values()) all.push(...r.pieces);
+  const floors = new Map(); for (const p of all) if (p.t === 1) floors.set(p.x + ',' + p.z, p.y);
+  for (const p of all) if ((p.t === 3 || p.t === 4) && p.obj) { const f = floors.get(p.x + ',' + p.z); p.obj.position.y = f === undefined ? GY(p.x, p.z) - 0.02 : Math.max(GY(p.x, p.z) - 0.02, f + 0.23); }
+}
+const pieceRoot = new THREE.Group(); scene.add(pieceRoot);
+let myPieces = [], orphanPieces = [], walls = [], fires = [], roofs = [], bDirty = true;
+const remotes = new Map();
+function placePieceObj(p) { p.obj = makePiece(p.t); p.obj.position.set(p.x, p.y, p.z); p.obj.rotation.y = p.r * Math.PI / 2; pieceRoot.add(p.obj); return p; }
+function reindexPieces() { walls = []; fires = []; roofs = []; const add = l => { for (const p of l) { if (p.t === 0) walls.push(p); else if (p.t === 3) fires.push(p); else if (p.t === 2) roofs.push(p); } }; add(myPieces); add(orphanPieces); for (const r of remotes.values()) add(r.pieces); seatPieces(); }
+const encPieces = l => { const a = []; for (const p of l.slice(0, 110)) a.push(p.t, Math.round(p.x * 2), Math.round(p.z * 2), Math.round(p.y * 2), p.r); return a; };
+function decPieces(a) { const out = []; if (!Array.isArray(a)) return out; for (let i = 0; i + 4 < a.length && i < 550; i += 5) { const t = a[i] | 0, x = num(a[i + 1]) / 2, z = num(a[i + 2]) / 2, y = num(a[i + 3]) / 2, r = a[i + 4] & 3; if (t < 0 || t > 4 || Math.abs(x) > 300 || Math.abs(z) > 300 || Math.abs(y) > 40) continue; out.push({ t, x, y, z, r }); } return out; }
+
+/* ---------- player state ---------- */
+const P = { name: 'Goblin', color: 0, x: 0, y: H(0, 0), z: 0, vy: 0, yaw: 0, kx: 0, kz: 0, onGround: true, crouch: false, torchOn: false, hp: 100, food: 100, warm: 100, stam: 100, tired: false, dead: false, deadT: 0, speed: 0, vis: 1, noise: 0, sheltered: false, hidden: false,
+  inv: { twig: 0, pebble: 0, moss: 0, shroom: 0, berry: 0, resin: 0 }, tools: { torch: false, cloak: false, sling: false }, nights: 0, embers: [] };
+let me = makeGnome(HATS[0]); scene.add(me);
+const cam = { yaw: 0.6, pitch: 0.28, dist: 4.6, shake: 0 };
+let started = false, buildT = -1, buildR = 0, ghost = null, dayPhase = 0.12, dayNum = 1, won = false;
+const ghostOk = new THREE.MeshBasicMaterial({ color: 0x9fe07a, transparent: true, opacity: 0.45, depthWrite: false }), ghostNo = new THREE.MeshBasicMaterial({ color: 0xe0584a, transparent: true, opacity: 0.45, depthWrite: false });
+const isNight = () => dayPhase >= NIGHT_AT;
+const canAfford = c => Object.entries(c).every(([k, v]) => P.inv[k] >= v);
+const pay = c => { for (const [k, v] of Object.entries(c)) P.inv[k] -= v; };
+const costText = c => Object.entries(c).map(([k, v]) => v + ' ' + RT[k].n.toLowerCase()).join(', ');
+
+/* ---------- sound ---------- */
+let AC = null, master = null;
+function initAudio() {
+  if (AC) { AC.resume?.(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+    const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; const g = AC.createGain(); g.gain.value = 0.06; src.connect(f).connect(g).connect(master); src.start();
+  } catch { AC = null; }
+}
+function tone(f0, f1, dur, type = 'sine', vol = 0.3) { if (!AC || vol < 0.01) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.03); }
+const sfx = { pick: () => tone(520, 880, 0.12, 'triangle', 0.2), craft: () => { tone(330, 660, 0.15, 'triangle', 0.22); setTimeout(() => tone(660, 990, 0.18, 'triangle', 0.2), 120); }, hurt: () => tone(220, 60, 0.4, 'sawtooth', 0.35), thud: v => tone(72, 26, 0.55, 'sine', 0.95 * v), growl: v => tone(95, 42, 1.3, 'sawtooth', 0.4 * v), tok: () => tone(900, 300, 0.08, 'square', 0.12), eat: () => tone(300, 200, 0.12, 'square', 0.12) };
+
+/* ---------- HUD ---------- */
+let toastT = 0;
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; toastT = 3.2; }
+const invEl = $('inv'), chips = {};
+for (const k of Object.keys(RT)) { const b = document.createElement('button'); b.className = 'chip'; const dot = document.createElement('b'); dot.style.background = RT[k].col; const nm = document.createElement('span'); nm.textContent = RT[k].n; const ct = document.createElement('em'); ct.textContent = '0'; b.append(dot, nm, ct); invEl.append(b); chips[k] = { b, ct }; b.onclick = () => { if (k === 'shroom' || k === 'berry') eat(k); }; }
+function eat(k) {
+  if (P.dead || P.inv[k] < 1) return; if (P.food > 97) { toast('You are full.'); return; }
+  P.inv[k]--; const byFire = k === 'shroom' && fires.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 6); const gain = k === 'berry' ? 10 : byFire ? 36 : 18;
+  P.food = Math.min(100, P.food + gain); sfx.eat(); toast(byFire ? 'Roasted mushroom by the fire: +36 food' : `Ate a ${RT[k].n.toLowerCase()}: +${gain} food`);
+}
+function buildCraftList() {
+  const L = $('craftList'); L.textContent = '';
+  const head = t => { const h = document.createElement('h2'); h.textContent = t; L.append(h); };
+  const row = (name, desc, btn, enabled, fn) => { const r = document.createElement('div'); r.className = 'row'; const d = document.createElement('div'); d.textContent = name; const s = document.createElement('small'); s.textContent = desc; d.append(s); const b = document.createElement('button'); b.textContent = btn; b.disabled = !enabled; b.onclick = fn; r.append(d, b); L.append(r); };
+  head('Gear');
+  const gear = [['torch', 'Torch', 'Light and warmth at night. Trolls spot it from farther away.', { twig: 2, resin: 1 }], ['cloak', 'Moss cloak', 'Harder to see, slower to freeze.', { moss: 6 }], ['sling', 'Pebble sling', 'Throw a pebble: trolls go look at the noise.', { twig: 2, moss: 1 }]];
+  for (const [k, n, d, c] of gear) row(n, P.tools[k] ? 'You have this.' : d + ' Needs ' + costText(c) + '.', P.tools[k] ? 'Owned' : 'Craft', !P.tools[k] && canAfford(c), () => { pay(c); P.tools[k] = true; if (k === 'cloak') setCloak(me, true); if (k === 'torch') P.torchOn = true; sfx.craft(); toast(n + ' crafted'); buildCraftList(); });
+  head('Build');
+  PIECES.forEach((p, t) => row(p.n, p.d + ' Needs ' + costText(p.cost) + '.', 'Build', canAfford(p.cost), () => { $('craft').classList.add('hide'); startBuild(t); }));
+  head('Food');
+  row('Mushroom', 'Eat for +18 food, or +36 next to a campfire. You have ' + P.inv.shroom + '.', 'Eat', P.inv.shroom > 0, () => { eat('shroom'); buildCraftList(); });
+  row('Berry', 'Eat for +10 food. You have ' + P.inv.berry + '.', 'Eat', P.inv.berry > 0, () => { eat('berry'); buildCraftList(); });
+}
+$('bCraft').onclick = () => { if (!started || P.dead) return; endBuild(); buildCraftList(); $('craft').classList.remove('hide'); };
+$('craftX').onclick = () => $('craft').classList.add('hide');
+$('bMenu').onclick = () => { $('menu').classList.remove('hide'); $('go').textContent = 'Back to the forest'; };
+
+/* ---------- building ---------- */
+function startBuild(t) { endBuild(); buildT = t; buildR = 0; ghost = makePiece(t, ghostOk); scene.add(ghost); $('buildbar').classList.remove('hide'); $('btns').classList.add('hide'); }
+function endBuild() { if (ghost) { scene.remove(ghost); ghost = null; } buildT = -1; $('buildbar').classList.add('hide'); $('btns').classList.remove('hide'); }
+function ghostPos() { const gx = Math.round((P.x + Math.sin(P.yaw) * 3.2) / 1.5) * 1.5, gz = Math.round((P.z + Math.cos(P.yaw) * 3.2) / 1.5) * 1.5; return [gx, Math.round(H(gx, gz) * 2) / 2, gz]; }
+function placePiece() {
+  if (buildT < 0) return; const c = PIECES[buildT].cost;
+  if (!canAfford(c)) { toast('Not enough: needs ' + costText(c)); return; }
+  if (myPieces.length >= 110) { toast('Your camp is as big as it can get.'); return; }
+  const [x, y, z] = ghostPos(); if (myPieces.some(p => p.t === buildT && p.x === x && p.z === z && p.r === buildR)) return;
+  pay(c); myPieces.push(placePieceObj({ t: buildT, x, y, z, r: buildR })); reindexPieces(); bDirty = true; sfx.craft(); saveLocal();
+}
+function removeNearest() {
+  let best = null, bd = 4.5; for (const p of myPieces) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  if (!best) { toast('Stand next to one of your own pieces.'); return; }
+  pieceRoot.remove(best.obj); myPieces = myPieces.filter(p => p !== best); for (const [k, v] of Object.entries(PIECES[best.t].cost)) P.inv[k] += v; reindexPieces(); bDirty = true; sfx.tok(); saveLocal();
+}
+$('bRot').onclick = () => { buildR = (buildR + 1) & 3; }; $('bPlace').onclick = placePiece; $('bRemove').onclick = removeNearest; $('bDone').onclick = endBuild;
+
+/* ---------- input ---------- */
+const keys = {}, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0, moved: 0 };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); keys[k] = true; if (!started) return;
+  if (k === ' ') { jump(); e.preventDefault(); } else if (k === 'c') toggleSneak(); else if (k === 'e') use(); else if (k === 'f') toggleTorch(); else if (k === 'q') throwPebble(); else if (k === 'b') $('bCraft').onclick(); else if (k === 'r' && buildT >= 0) buildR = (buildR + 1) & 3; else if (k === 'escape') { endBuild(); $('craft').classList.add('hide'); } else if (k === 'enter' && buildT >= 0) placePiece();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+canvas.addEventListener('pointerdown', e => {
+  if (!started) return; initAudio(); try { canvas.setPointerCapture(e.pointerId); } catch {}
+  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && joy.id === null) { joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; const j = $('joy'); j.style.display = 'block'; j.style.left = (e.clientX - 52) + 'px'; j.style.top = (e.clientY - 52) + 'px'; }
+  else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.moved = 0; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) { let dx = (e.clientX - joy.ox) / 46, dy = (e.clientY - joy.oy) / 46; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = dy; $('joy').firstElementChild.style.transform = `translate(${dx * 34}px,${dy * 34}px)`; }
+  else if (e.pointerId === look.id) { const dx = e.clientX - look.x, dy = e.clientY - look.y; look.x = e.clientX; look.y = e.clientY; look.moved += Math.abs(dx) + Math.abs(dy); cam.yaw -= dx * 0.0065; cam.pitch = clamp(cam.pitch + dy * 0.0045, -0.45, 1.25); }
+});
+const pUp = e => {
+  if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('joy').style.display = 'none'; $('joy').firstElementChild.style.transform = ''; }
+  else if (e.pointerId === look.id) { look.id = null; if (e.pointerType === 'mouse' && look.moved < 5 && buildT >= 0 && e.type === 'pointerup') placePiece(); }
+};
+canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp);
+canvas.addEventListener('wheel', e => { cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * 0.6, 2.5, 11); }, { passive: true });
+function jump() { if (P.onGround && !P.dead) { P.vy = 7.5; P.onGround = false; P.crouch = false; } }
+function toggleSneak() { P.crouch = !P.crouch; }
+function toggleTorch() { if (!P.tools.torch) { toast('Craft a torch first: 2 twigs and 1 resin.'); return; } P.torchOn = !P.torchOn; sfx.tok(); }
+const bind = (id, fn) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); fn(); }); };
+bind('bJump', jump); bind('bSneak', toggleSneak); bind('bTorch', toggleTorch); bind('bUse', () => use()); bind('bThrow', () => throwPebble());
+
+/* ---------- gather, embers, throwing ---------- */
+let nearRes = null, nearEmber = null;
+function findNear() {
+  nearRes = null; let bd = 2.6 * 2.6; for (const r of resources) { if (!r.alive) continue; const d = (r.x - P.x) ** 2 + (r.z - P.z) ** 2; if (d < bd) { bd = d; nearRes = r; } }
+  nearEmber = null; for (const e of embers) if (!e.got && Math.hypot(e.x - P.x, e.z - P.z) < 3.2) nearEmber = e;
+}
+function use() {
+  if (P.dead || !started) return;
+  if (nearEmber) { const i = embers.indexOf(nearEmber); if (!P.embers.includes(i)) P.embers.push(i); applyEmbers(); sfx.craft(); toast(`Ember seed found (${embers.filter(e => e.got).length}/${EMBERS})`); saveLocal(); return; }
+  if (nearRes) { const r = nearRes; r.alive = false; r.at = clock + 130; resMesh[r.type].setMatrixAt(r.i, ZERO); resMesh[r.type].instanceMatrix.needsUpdate = true; P.inv[r.type]++; sfx.pick(); nearRes = null; return; }
+  if (P.food < 90 && P.inv.shroom > 0) eat('shroom'); else if (P.food < 90 && P.inv.berry > 0) eat('berry');
+}
+function applyEmbers() {
+  const set = new Set(P.embers); for (const r of remotes.values()) for (const i of r.e) set.add(i);
+  embers.forEach((e, i) => { const got = set.has(i); if (got !== e.got) { e.got = got; e.g.visible = !got; } });
+  if (!won && embers.every(e => e.got)) { won = true; toast('All five ember seeds are found. The Gloamwood remembers your name.'); toastT = 8; }
+}
+const shots = [], shotG = new THREE.IcosahedronGeometry(0.14, 0), shotM = lam(0xb9bdbd);
+let nzSeq = 0, nzVal = null;
+function throwPebble() {
+  if (P.dead) return; if (!P.tools.sling) { toast('Craft a pebble sling first.'); return; } if (P.inv.pebble < 1) { toast('No pebbles left.'); return; }
+  P.inv.pebble--; const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), m = mk(shotG, shotM, P.x, P.y + 1.2, P.z); scene.add(m);
+  shots.push({ m, vx: fx * 24, vy: 10, vz: fz * 24 }); sfx.tok(); P.yaw = Math.atan2(fx, fz);
+}
+function noiseAt(x, z) {            // host only: trolls go and look
+  for (const T of trolls) { const d = Math.hypot(T.x - x, T.z - z); if (d > 80) continue; if (T.state === WANDER || T.state === ALERT || T.state === SEARCH || (T.state === CHASE && T.lost > 0.6)) { T.state = SEARCH; T.tx = x; T.tz = z; T.timer = 11; T.aware = Math.max(T.aware, 0.5); } }
+}
+
+/* ---------- co-op: everyone with the page open shares the forest ---------- */
+let room = null, myPeer = null, lastSnap = null, hostPeer = null, hostData = null, wasHost = false, netT = 0;
+const amHost = () => !room || !room.connected() || !myPeer || !hostPeer || hostPeer === myPeer;
+async function initNet() {
+  try { room = await window.claude?.use?.('room'); } catch { room = null; }
+  if (!room && !window.claude?.use) { partyInit(); return; }   // outside Claude: parties
+  $('netS').textContent = room ? 'Co-op is on.' : 'Co-op is not available in this view, so you are playing solo.';
+  if (room) room.onPeers(() => { }, () => { room = null; for (const k of [...remotes.keys()]) dropRemote(k); $('who').textContent = ''; });
+}
+function dropRemote(k) { const r = remotes.get(k); if (!r) return; scene.remove(r.g); orphanPieces.push(...r.pieces); remotes.delete(k); reindexPieces(); }
+function applyPeers(ps) {
+  const seen = new Set(); let host = null; hostData = null;
+  for (const p of ps) {
+    if (p.kind !== 'viewer') continue; const pr = p.presence || {};
+    const active = Array.isArray(pr.p) && pr.p.length >= 4;
+    if (p.isMe && p.sameTab) { myPeer = p.peer; if (started && (host === null || p.peer < host)) host = p.peer; continue; }
+    if (!active) continue;
+    if (host === null || p.peer < host) host = p.peer;
+    seen.add(p.peer); let r = remotes.get(p.peer);
+    if (!r) { r = { g: null, color: -1, name: null, x: num(pr.p[0]), y: num(pr.p[1]), z: num(pr.p[2]), yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, f: 0, vis: 1, noise: 0, bStr: '', pieces: [], e: [], nz: -1, speed: 0 }; remotes.set(p.peer, r); }
+    const color = clamp(pr.c | 0, 0, HATS.length - 1), name = String(pr.n ?? 'Goblin').slice(0, 12) || 'Goblin';
+    if (color !== r.color || name !== r.name) { if (r.g) scene.remove(r.g); r.g = makeGnome(HATS[color]); r.g.add(makeLabel(name)); r.g.position.set(r.x, r.y, r.z); scene.add(r.g); r.color = color; r.name = name; }
+    r.tx = clamp(num(pr.p[0]), -300, 300); r.ty = clamp(num(pr.p[1]), -50, 80); r.tz = clamp(num(pr.p[2]), -300, 300); r.tyaw = num(pr.p[3]);
+    r.f = pr.f | 0; r.vis = clamp(num(pr.v, 1), 0.05, 2); r.noise = clamp(num(pr.z), 0, 40);
+    setCloak(r.g, !!(r.f & 16));
+    const bs = JSON.stringify(pr.b ?? []); if (bs !== r.bStr && bs.length < 6000) { r.bStr = bs; for (const q of r.pieces) pieceRoot.remove(q.obj); r.pieces = decPieces(pr.b).map(placePieceObj); reindexPieces(); }
+    const e = Array.isArray(pr.e) ? pr.e.slice(0, EMBERS).map(v => v | 0).filter(v => v >= 0 && v < EMBERS) : []; if (e.join() !== r.e.join()) { r.e = e; applyEmbers(); }
+    if (Array.isArray(pr.nz) && num(pr.nz[2], -1) !== r.nz) { const first = r.nz === -1; r.nz = num(pr.nz[2], -1); if (!first && amHost()) noiseAt(num(pr.nz[0]), num(pr.nz[1])); }
+    r.host = { tr: pr.tr, dt: pr.dt, dn: pr.dn };
+  }
+  for (const k of [...remotes.keys()]) if (!seen.has(k)) dropRemote(k);
+  hostPeer = host; if (host && host !== myPeer && remotes.has(host)) hostData = remotes.get(host).host;
+  $('who').textContent = remotes.size ? (remotes.size + 1) + ' goblins' : '';
+  if (hostData && !amHost()) {
+    const tr = hostData.tr; if (Array.isArray(tr)) trolls.forEach((T, i) => { const o = i * 5; if (tr.length < o + 5) return; T.nx = num(tr[o]) / 10; T.nz = num(tr[o + 1]) / 10; T.nyaw = num(tr[o + 2]) / 100; const st = clamp(tr[o + 3] | 0, 0, 4); if (st === SWING && T.state !== SWING) { T.swingT = 0; T.hitDone = false; } if (st === CHASE && T.state !== CHASE && T.state !== SWING) trollGrowl(T); T.state = st; T.aware = num(tr[o + 4]) / 10; });
+    if (Number.isFinite(hostData.dt)) { let d = hostData.dt - dayPhase; if (d > 0.5) d -= 1; if (d < -0.5) d += 1; if (Math.abs(d) > 0.01) dayPhase = ((hostData.dt % 1) + 1) % 1; }
+    if (Number.isFinite(hostData.dn)) dayNum = clamp(hostData.dn | 0, 1, 9999);
+  }
+}
+function netTick(dt) {
+  if (!room) return;
+  const ps = room.peers(); if (ps !== lastSnap) { lastSnap = ps; applyPeers(ps); }
+  for (const r of remotes.values()) {
+    const ox = r.x, oz = r.z, k = 1 - Math.exp(-dt * 10); r.x = lerp(r.x, r.tx, k); r.y = lerp(r.y, r.ty, k); r.z = lerp(r.z, r.tz, k); r.yaw = lerpAngle(r.yaw, r.tyaw, k);
+    r.speed = lerp(r.speed, Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, 0.001), 0.2);
+    r.g.position.set(r.x, r.y + hum(r.x, r.z), r.z); r.g.rotation.y = r.yaw; r.g.visible = !(r.f & 8); animGnome(r.g, r.speed, clock, !!(r.f & 1), !!(r.f & 2));
+  }
+  netT -= dt; if (netT > 0 || !started) return; netT = 0.1;
+  const r1 = v => Math.round(v * 10) / 10, host = amHost();
+  const patch = { n: P.name, c: P.color, p: [r1(P.x), r1(P.y), r1(P.z), Math.round(P.yaw * 100) / 100], f: (P.crouch ? 1 : 0) | (P.torchOn ? 2 : 0) | (P.dead ? 8 : 0) | (P.tools.cloak ? 16 : 0), v: Math.round(P.vis * 100) / 100, z: P.noise | 0, e: P.embers.slice() };
+  if (bDirty) { patch.b = encPieces(myPieces); bDirty = false; }
+  if (nzVal) { patch.nz = nzVal; nzVal = null; }
+  if (host) { const tr = []; for (const T of trolls) tr.push(Math.round(T.x * 10), Math.round(T.z * 10), Math.round(T.yaw * 100), T.state, Math.round(T.aware * 10)); patch.tr = tr; patch.dt = Math.round(dayPhase * 1000) / 1000; patch.dn = dayNum; wasHost = true; }
+  else if (wasHost) { patch.tr = null; patch.dt = null; patch.dn = null; wasHost = false; }
+  room.presence(patch).catch(() => { });
+}
+
+/* ---------- parties: co-op outside Claude ----------
+   As a Claude artifact, everyone with the page open shares one forest through `room`. Anywhere else (GitHub
+   Pages, a local server) friends meet in a party instead: a Supabase Realtime channel named by a five-letter
+   code, the same service and code style as Cage Fighter. openParty() returns an object shaped like `room`
+   (peers, presence, connected, onPeers), so the co-op code above runs unchanged and the presence fields stay
+   the same. `?net=local` links tabs of one browser instead, for testing. */
+const PARTY_ABC = 'ACDEFHJKLMNPQRTWXY3479', PARTY_MAX = 6, PUB_ROOMS = 12, SEND_GAP = 180, FULL_EVERY = 15000;
+const PRES_KEYS = ['n', 'c', 'p', 'f', 'v', 'z', 'e', 'b', 'nz', 'tr', 'dt', 'dn'];
+const NET_LOCAL = new URLSearchParams(location.search).get('net') === 'local';
+const newPartyCode = () => Array.from({ length: 5 }, () => PARTY_ABC[(Math.random() * PARTY_ABC.length) | 0]).join('');
+const cleanPartyCode = s => { s = String(s ?? '').trim().toUpperCase(); return /^[A-Z0-9]{5}$/.test(s) ? s : null; };
+// A peer id starts with the time it joined, so the co-op code's "lowest id is host" makes the first goblin in
+// the party look after the trolls and the clock, and the host only changes when they leave.
+const newPeerId = () => Date.now().toString(36).padStart(9, '0') + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+const isPeerId = v => typeof v === 'string' && /^[a-z0-9]{8,16}$/.test(v);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src)); document.head.append(s); });
+}
+let partyLibs = null;
+// supabase.js and config.js sit next to this page and load only when a party is used (never inside Claude).
+function partyConfig() {
+  partyLibs ??= (async () => {
+    if (!window.GLOAM_CONFIG) await loadScript('config.js');
+    if (!window.supabase) await loadScript('supabase.js');
+  })().catch(e => { partyLibs = null; throw e; });
+  return partyLibs.then(() => {
+    const c = window.GLOAM_CONFIG;
+    if (!(c && c.supabaseUrl && c.supabaseAnonKey && window.supabase)) throw new Error('Parties are not set up on this copy of the game.');
+    return c;
+  });
+}
+
+/* A wire carries messages and the member list for one channel. h: { msg(payload), members(ids), up(bool) } */
+async function supaWire(name, me, h) {
+  const c = await partyConfig(), topic = `gloam1:${name}`;
+  if (supaWire.closing) await Promise.race([supaWire.closing, sleep(1500)]);
+  // A copy of this channel that never finished closing would be handed back instead of a new one.
+  if (supaWire.client?.getChannels().some(x => x.topic === 'realtime:' + topic)) { try { supaWire.client.realtime.disconnect(); } catch { } supaWire.client = null; }
+  supaWire.client ??= window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
+    realtime: { params: { eventsPerSecond: 20 } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, // no sign-in, nothing stored
+  });
+  const client = supaWire.client;
+  const ch = client.channel(topic, { config: { broadcast: { self: false }, presence: { key: me } } });
+  ch.on('broadcast', { event: 'm' }, ({ payload }) => h.msg(payload));
+  ch.on('presence', { event: 'sync' }, () => h.members(Object.keys(ch.presenceState())));
+  try {
+    await new Promise((ok, no) => {
+      let first = true; const timer = setTimeout(() => { first = false; no(new Error('Could not reach the party server.')); }, 9000);
+      ch.subscribe(async status => {
+        if (status === 'SUBSCRIBED') {            // also after the connection drops and comes back
+          try { await ch.track({ v: 1 }); } catch { }
+          h.up(true); if (first) { first = false; clearTimeout(timer); ok(); }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          h.up(false); if (first) { first = false; clearTimeout(timer); no(new Error('Could not reach the party server.')); }
+        }
+      });
+    });
+  } catch (e) { client.removeChannel(ch).catch(() => { }); throw e; }
+  return {
+    send: p => { Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: p })).catch(() => { }); },
+    close: () => {
+      supaWire.closing = client.removeChannel(ch).catch(() => { }).then(() => {
+        supaWire.closing = null;
+        clearTimeout(supaWire.idleT);  // keep the connection a few seconds for the next party, then close it
+        supaWire.idleT = setTimeout(() => { if (!client.getChannels().length) { try { client.realtime.disconnect(); } catch { } } }, 5000);
+      });
+    },
+  };
+}
+function localWire(name, me, h) {
+  const bc = new BroadcastChannel('gloam1:' + name), seen = new Map();
+  const list = () => { const now = performance.now(); for (const [k, t] of seen) if (now - t > 4000) seen.delete(k); h.members([me, ...seen.keys()]); };
+  const hello = () => bc.postMessage({ _hello: me });
+  bc.onmessage = e => {
+    const m = e.data; if (!m || typeof m !== 'object') return;
+    if (m._hello) { const fresh = !seen.has(m._hello); seen.set(m._hello, performance.now()); if (fresh) { hello(); list(); } }
+    else if (m._bye) { seen.delete(m._bye); list(); }
+    else h.msg(m);
+  };
+  const beat = setInterval(() => { hello(); list(); }, 1000);
+  hello(); setTimeout(() => { h.up(true); list(); }, 0);
+  return { send: p => bc.postMessage(p), close: () => { clearInterval(beat); bc.postMessage({ _bye: me }); bc.close(); } };
+}
+
+/* One party, looking like `room` to the co-op code. Each goblin keeps its presence; changes go out as small
+   patches at most about five times a second (nothing at all while standing still), and the whole presence
+   goes out when someone arrives and every 15 s, so a late or missed message never leaves anyone out of date.
+   Anyone can join a party, so what arrives is checked: known fields only, sizes capped, members only. */
+async function openParty(name) {
+  const me = newPeerId(), mine = {}, sent = {}, states = new Map(), listeners = [];
+  let members = new Set([me]), snap = [], dirty = true, up = false, closed = false, wire = null;
+  let lastSend = -1e9, lastFull = -1e9, fullAt = 0;
+  const h = {
+    msg(m) {
+      if (closed || !m || typeof m !== 'object' || m.t !== 's' || !isPeerId(m.from) || m.from === me) return;
+      const d = m.d; if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+      try { if (JSON.stringify(d).length > 12000) return; } catch { return; }
+      let s = states.get(m.from); if (!s || m.full === 1) s = {};
+      for (const k of PRES_KEYS) if (Object.hasOwn(d, k)) s[k] = d[k];
+      states.set(m.from, s); if (members.has(m.from)) dirty = true;
+    },
+    members(ids) {
+      if (closed) return;
+      const next = new Set([me]); for (const k of ids) if (isPeerId(k)) next.add(k);
+      let joined = false, changed = next.size !== members.size;
+      for (const k of next) if (!members.has(k)) joined = changed = true;
+      for (const k of members) if (!next.has(k)) states.delete(k);
+      members = next;
+      if (joined) fullAt = performance.now() + 150 + Math.random() * 350;   // say everything to the newcomer
+      if (changed) { dirty = true; for (const f of listeners) f(); }
+    },
+    up(v) { up = v; if (v) { for (const k of Object.keys(sent)) delete sent[k]; fullAt = performance.now() + 50; } for (const f of listeners) f(); },
+  };
+  function flush() {
+    if (!up || closed || !wire || !Object.hasOwn(mine, 'p')) return;
+    const now = performance.now(), full = (fullAt && now >= fullAt) || now - lastFull > FULL_EVERY;
+    if (!full && now - lastSend < SEND_GAP) return;
+    const d = {}; let any = false;
+    for (const k of PRES_KEYS) {
+      if (!Object.hasOwn(mine, k)) continue;
+      const j = JSON.stringify(mine[k]); if (full || j !== sent[k]) { d[k] = mine[k]; sent[k] = j; any = true; }
+    }
+    if (!any) return;
+    lastSend = now; if (full) { lastFull = now; fullAt = 0; }
+    wire.send({ t: 's', from: me, full: full ? 1 : 0, d });
+  }
+  wire = NET_LOCAL ? localWire(name, me, h) : await supaWire(name, me, h);
+  return {
+    name, me,
+    peers() {
+      if (dirty) {
+        dirty = false; snap = [{ kind: 'viewer', isMe: true, sameTab: true, peer: me, presence: mine }];
+        for (const [k, s] of states) if (members.has(k)) snap.push({ kind: 'viewer', isMe: false, sameTab: false, peer: k, presence: { ...s } });
+      }
+      return snap;
+    },
+    presence(patch) { if (patch && typeof patch === 'object') Object.assign(mine, patch); flush(); return Promise.resolve(); },
+    connected: () => up && !closed,
+    onPeers(cb, closeCb) { if (cb) listeners.push(cb); },
+    count: () => members.size,
+    leave() { if (closed) return; closed = true; up = false; wire.close(); },
+  };
+}
+
+/* The party box on the menu. */
+let party = null, partyBusy = false;
+function useRoom(r) {
+  if (room && room !== r) room.leave?.();
+  room = r; lastSnap = null; hostPeer = null; hostData = null;
+  for (const k of [...remotes.keys()]) dropRemote(k);
+  $('who').textContent = '';
+}
+function partyMsg(t, err) { const m = $('pMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
+function partyShow() {
+  const inP = !!party; $('pPick').classList.toggle('hide', inP); $('pIn').classList.toggle('hide', !inP);
+  for (const id of ['pMake', 'pQuick', 'pJoin']) $(id).disabled = partyBusy;
+  if (!inP) return;
+  const n = party.room.count(), where = party.code ? 'Party ' : 'Public forest ';
+  $('pName').replaceChildren(where, Object.assign(document.createElement('b'), { textContent: party.code || String(party.pub) }),
+    ` · ${n} goblin${n > 1 ? 's' : ''} here` + (!party.room.connected() ? ' · reconnecting…' : n < 2 ? (party.code ? ' · send your friends the code' : ' · waiting for others') : ''));
+  $('pCopy').classList.toggle('hide', !party.code);
+}
+function setUrlParty(code) {
+  try { const u = new URL(location.href); if (code) u.searchParams.set('party', code); else u.searchParams.delete('party'); history.replaceState(null, '', u); } catch { }
+}
+async function joinParty(code, typed) {
+  if (partyBusy) return;
+  partyBusy = true; leaveParty(true); partyShow(); partyMsg(code ? `Joining ${code}…` : 'Looking for a public forest…');
+  try {
+    let r = null, pub = 0;
+    if (code) r = await openParty('party-' + code);
+    else for (pub = 1; pub <= PUB_ROOMS; pub++) {
+      r = await openParty('pub-' + pub); await sleep(1500);   // wait for the member list before counting
+      if (r.count() <= PARTY_MAX) break;
+      r.leave(); r = null;
+    }
+    if (!r) throw new Error('Every public forest is full. Try again soon, or make a party.');
+    party = { room: r, code, pub }; r.onPeers(partyShow); useRoom(r); setUrlParty(code);
+    partyMsg(code ? 'Everyone in this party shares one forest. The first one here looks after the trolls and the clock.' : 'You are in a public forest with whoever else pressed Quick Match.');
+    // A typed code where nobody turns up is most likely a typo.
+    if (typed) setTimeout(() => { if (party?.room === r && r.count() < 2) partyMsg(`Nobody else is in ${code} yet. Check the code with your friend, or wait here for them.`); }, 4000);
+  } catch (e) { partyMsg(e.message || String(e), true); }
+  partyBusy = false; partyShow();
+}
+function leaveParty(quiet) {
+  if (!party) return;
+  party = null; useRoom(null); setUrlParty(null);
+  if (!quiet) { partyMsg('You left the party. Your forest is your own again.'); partyShow(); }
+}
+function partyInit() {
+  $('coopNote').classList.add('hide'); $('party').classList.remove('hide');
+  const inp = $('pCode');
+  inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); };
+  inp.onkeydown = e => { if (e.key === 'Enter') $('pJoin').onclick(); };
+  $('pMake').onclick = () => joinParty(newPartyCode());
+  $('pQuick').onclick = () => joinParty(null);
+  $('pJoin').onclick = () => { const c = cleanPartyCode(inp.value); if (c) joinParty(c, true); else { partyMsg('A party code is five letters and numbers.', true); inp.focus(); } };
+  $('pLeave').onclick = () => leaveParty(false);
+  $('pCopy').onclick = async () => {
+    if (!party?.code) return;
+    const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('party', party.code);
+    try { await navigator.clipboard.writeText(u.href); partyMsg('Invite link copied. Send it to your friends.'); }
+    catch { partyMsg('Send your friends this link: ' + u.href); }
+  };
+  partyShow();
+  const asked = cleanPartyCode(new URLSearchParams(location.search).get('party'));
+  if (asked) { inp.value = asked; joinParty(asked, true); }
+}
+
+/* ---------- trolls ---------- */
+function trollGrowl(T) { const d = Math.hypot(T.x - P.x, T.z - P.z); sfx.growl(clamp(1 - d / 110, 0, 1)); }
+function sensePlayers() { const a = [{ id: 'me', x: P.x, z: P.z, vis: P.vis, noise: P.noise, dead: P.dead || !started }]; for (const [k, r] of remotes) a.push({ id: k, x: r.tx, z: r.tz, vis: r.vis, noise: r.noise, dead: !!(r.f & 8) }); return a; }
+function senses(T, pl, night) {
+  const dx = pl.x - T.x, dz = pl.z - T.z, d = Math.hypot(dx, dz), sight = (night ? 72 : 52) * pl.vis; let seen = false;
+  if (d < sight) { const dot = (dx * Math.sin(T.yaw) + dz * Math.cos(T.yaw)) / (d || 1); if ((dot > 0.15 || d < 9 * pl.vis + 3) && !losBlocked(T.x, T.z, pl.x, pl.z)) seen = true; }
+  const heard = d < pl.noise; return { d, seen, heard, score: seen ? 1.7 * (1 - d / sight) + 0.3 : heard ? 0.55 : 0 };
+}
+function trollMove(T, tx, tz, speed, dt) {
+  const dx = tx - T.x, dz = tz - T.z, d = Math.hypot(dx, dz); if (d < 2) return 'there';
+  let vx = dx / d, vz = dz / d;
+  for (const t of trees) { const ox = T.x - t.x, oz = T.z - t.z, od = Math.hypot(ox, oz) || 1, min = t.cr + 5; if (od < min + 8) { const push = (min + 8 - od) / 8 * 1.6; vx += ox / od * push - oz / od * push * 0.6; vz += oz / od * push + ox / od * push * 0.6; } }
+  const l = Math.hypot(vx, vz) || 1; vx /= l; vz /= l; const nx = T.x + vx * speed * dt, nz = T.z + vz * speed * dt;
+  for (const f of fires) { const dn = Math.hypot(nx - f.x, nz - f.z); if (dn < 11 && dn < Math.hypot(T.x - f.x, T.z - f.z)) return 'fire'; }
+  T.x = nx; T.z = nz; for (const t of trees) { const ox = T.x - t.x, oz = T.z - t.z, od = Math.hypot(ox, oz) || 1, min = t.cr + 4; if (od < min) { T.x = t.x + ox / od * min; T.z = t.z + oz / od * min; } }
+  T.yaw = lerpAngle(T.yaw, Math.atan2(vx, vz), dt * 3); return 'moving';
+}
+function newWaypoint(T) { for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 150, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!inTree(x, z, 8) && !fires.some(f => Math.hypot(f.x - x, f.z - z) < 16)) { T.tx = x; T.tz = z; break; } } T.timer = 45; }
+function trollAI(T, dt, players, night) {
+  let best = null, bs = 0; for (const pl of players) { if (pl.dead) continue; const s = senses(T, pl, night); if (s.score > bs) { bs = s.score; best = pl; } }
+  T.timer -= dt; const face = (x, z) => { T.yaw = lerpAngle(T.yaw, Math.atan2(x - T.x, z - T.z), dt * 2.5); };
+  if (T.state === WANDER) {
+    if (best) { T.aware += dt * bs * 0.9; T.focus = [best.x, best.z]; if (T.aware > 0.35) { T.state = ALERT; T.timer = 3; } } else T.aware = Math.max(0, T.aware - dt * 0.2);
+    if (T.state === WANDER) { const r = trollMove(T, T.tx, T.tz, night ? 5.5 : 4, dt); if (r !== 'moving' || T.timer <= 0) newWaypoint(T); }
+  } else if (T.state === ALERT) {
+    face(T.focus[0], T.focus[1]);
+    if (best) { T.aware += dt * bs * 0.9; T.focus = [best.x, best.z]; T.timer = 3; } else T.aware -= dt * 0.22;
+    if (T.aware >= 1 && best) { T.state = CHASE; T.target = best.id; T.lost = 0; T.fear = 0; T.lk = [best.x, best.z]; trollGrowl(T); }
+    else if (T.timer <= 0 || T.aware < 0.1) { T.state = SEARCH; T.tx = T.focus[0]; T.tz = T.focus[1]; T.timer = 9; T.aware = Math.max(T.aware, 0.3); }
+  } else if (T.state === CHASE) {
+    const pl = players.find(p => p.id === T.target && !p.dead);
+    if (!pl) { T.state = SEARCH; T.tx = T.lk[0]; T.tz = T.lk[1]; T.timer = 8; }
+    else {
+      const s = senses(T, pl, night), vis = s.seen || s.heard || s.d < 5; if (vis) { T.lk = [pl.x, pl.z]; T.lost = 0; } else T.lost += dt;
+      T.aware = 1;
+      if (T.lost > 3.5) { T.state = SEARCH; T.tx = T.lk[0]; T.tz = T.lk[1]; T.timer = 10; T.aware = 0.6; }
+      else if (vis && s.d < 10) { T.state = SWING; T.swingT = 0; T.hitDone = false; }
+      else { const r = trollMove(T, T.lk[0], T.lk[1], night ? 13 : 11.5, dt); if (r === 'fire') { face(T.lk[0], T.lk[1]); T.fear += dt; if (T.fear > 7) { T.state = WANDER; T.aware = 0; newWaypoint(T); } } }
+    }
+  } else if (T.state === SWING) { if (T.swingT < 0.45) T.yaw = lerpAngle(T.yaw, Math.atan2(T.lk[0] - T.x, T.lk[1] - T.z), dt * 7); if (T.swingT > 1.5) T.state = CHASE; }
+  else if (T.state === SEARCH) {
+    if (best) { T.aware += dt * bs * 1.1; T.focus = [best.x, best.z]; if (T.aware >= 1) { T.state = CHASE; T.target = best.id; T.lost = 0; T.fear = 0; T.lk = [best.x, best.z]; trollGrowl(T); } } else T.aware = Math.max(0.2, T.aware - dt * 0.05);
+    if (T.state === SEARCH) { if (trollMove(T, T.tx, T.tz, 6.5, dt) !== 'moving') T.yaw += dt * 0.7; if (T.timer <= 0) { T.state = WANDER; T.aware = 0.15; newWaypoint(T); } }
+  }
+}
+function updateTrolls(dt) {
+  const host = amHost(), night = isNight(), players = host ? sensePlayers() : null;
+  for (const T of trolls) {
+    if (host) trollAI(T, dt, players, night);
+    else { const k = 1 - Math.exp(-dt * 6); T.x = lerp(T.x, T.nx, k); T.z = lerp(T.z, T.nz, k); T.yaw = lerpAngle(T.yaw, T.nyaw, k); }
+    const sp = Math.hypot(T.x - T.px, T.z - T.pz) / Math.max(dt, 0.001); T.px = T.x; T.pz = T.z; T.mv = lerp(T.mv, clamp(sp / 4, 0, 1), 0.1);
+    T.phase += sp * dt * 0.42; const u = T.g.userData, sw = Math.sin(T.phase), m = T.mv;
+    u.legL.rotation.x = sw * 0.5 * m; u.legR.rotation.x = -sw * 0.5 * m; u.armL.rotation.x = -sw * 0.35 * m;
+    let armR = sw * 0.35 * m, lean = 0;
+    if (T.state === SWING) {
+      T.swingT += dt; const s = T.swingT; armR = s < 0.55 ? lerp(0, -2.7, s / 0.55) : lerp(-2.7, -1.0, clamp((s - 0.55) / 0.12, 0, 1)); lean = s < 0.55 ? -0.15 * s / 0.55 : lerp(-0.15, 0.8, clamp((s - 0.55) / 0.12, 0, 1)); if (s > 1.1) { const b = clamp((s - 1.1) / 0.4, 0, 1); armR = lerp(-1.0, 0, b); lean = lerp(0.8, 0, b); }
+      if (!T.hitDone && s >= 0.67) { T.hitDone = true; const hx = T.x + Math.sin(T.yaw) * 8, hz = T.z + Math.cos(T.yaw) * 8, dP = Math.hypot(P.x - T.x, P.z - T.z); sfx.thud(clamp(1.3 - dP / 70, 0, 1)); cam.shake = Math.max(cam.shake, clamp(1 - dP / 60, 0, 1) * 0.6); if (!P.dead && started && Math.hypot(P.x - hx, P.z - hz) < 6.5 && P.y < H(P.x, P.z) + 5) hurt(42, P.x - T.x, P.z - T.z, 'A troll crushed you.'); }
+    }
+    u.armR.rotation.x = armR; u.body.rotation.x = lean; u.body.position.y = 10 + Math.abs(Math.cos(T.phase)) * 0.5 * m; u.body.rotation.z = sw * 0.04 * m;
+    u.head.rotation.y = T.state === ALERT || T.state === SEARCH ? Math.sin(clock * 0.9 + T.phase) * 0.5 : 0;
+    u.eyeMat.color.setHex(T.state === CHASE || T.state === SWING ? 0xff3a22 : T.state === ALERT || T.state === SEARCH ? 0xffe060 : 0xffa030).multiplyScalar(5);
+    const step = Math.floor(T.phase / Math.PI); if (step !== T.step) { T.step = step; const d = Math.hypot(T.x - P.x, T.z - P.z), v = clamp(1 - d / 75, 0, 1); if (v > 0) { sfx.thud(v * v); cam.shake = Math.max(cam.shake, v * v * 0.28); } }
+    T.g.position.set(T.x, GY(T.x, T.z), T.z); T.g.rotation.y = T.yaw;
+  }
+}
+
+/* ---------- player ---------- */
+function hurt(dmg, kx, kz, why) {
+  P.hp -= dmg; sfx.hurt(); const l = Math.hypot(kx, kz) || 1; P.kx = kx / l * 16; P.kz = kz / l * 16; P.vy = 6; P.onGround = false; cam.shake = Math.max(cam.shake, 0.5);
+  if (P.hp <= 0) die(why);
+}
+function die(why) { if (P.dead) return; P.dead = true; P.deadT = 3.5; P.hp = 0; endBuild(); $('craft').classList.add('hide'); const f = $('fade'); f.textContent = why + ' You wake at camp with half your pack.'; f.style.opacity = 0.92; }
+function respawn() {
+  const bed = myPieces.find(p => p.t === 4); P.x = bed ? bed.x + 1.6 : 0; P.z = bed ? bed.z : 0; P.y = H(P.x, P.z); P.vy = 0; P.kx = P.kz = 0;
+  P.hp = 60; P.food = Math.max(P.food, 55); P.warm = 80; P.stam = 100; P.dead = false; for (const k in P.inv) P.inv[k] = Math.floor(P.inv[k] / 2); $('fade').style.opacity = 0;
+}
+function updatePlayer(dt) {
+  if (P.dead) { P.deadT -= dt; P.speed = 0; P.noise = 0; if (P.deadT <= 0) respawn(); me.visible = false; return; }
+  me.visible = true;
+  const ix = joy.x + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iz = joy.y + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), mag = Math.min(1, Math.hypot(ix, iz));
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let mx = (-fz) * ix + fx * (-iz), mz = fx * ix + fz * (-iz); const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+  const wantSprint = (keys.shift || (joy.id !== null && mag > 0.93)) && !P.crouch && mag > 0.5 && !P.tired;
+  let sp = mag * (P.crouch ? 2.6 : wantSprint ? 10 : 5.5);
+  if (wantSprint) { P.stam -= 22 * dt; if (P.stam <= 0) { P.stam = 0; P.tired = true; } } else { P.stam = Math.min(100, P.stam + 14 * dt); if (P.stam > 25) P.tired = false; }
+  let nx = P.x + (mx * sp + P.kx) * dt, nz = P.z + (mz * sp + P.kz) * dt; P.kx *= Math.exp(-dt * 4); P.kz *= Math.exp(-dt * 4);
+  for (const o of obstacles) { const dx = nx - o.x, dz = nz - o.z, min = o.r + 0.35, d2 = dx * dx + dz * dz; if (d2 < min * min) { const d = Math.sqrt(d2) || 0.01; nx = o.x + dx / d * min; nz = o.z + dz / d * min; } }
+  for (const w of walls) { const along = w.r & 1, lx = along ? nz - w.z : nx - w.x, lz = along ? nx - w.x : nz - w.z; if (Math.abs(lx) < 1.6 && Math.abs(lz) < 0.45) { const s = (lz >= 0 ? 1 : -1) * 0.45; if (along) nx = w.x + s; else nz = w.z + s; } }
+  const dr = Math.hypot(nx, nz); if (dr > WORLD_R) { nx *= WORLD_R / dr; nz *= WORLD_R / dr; }
+  P.speed = Math.hypot(nx - P.x, nz - P.z) / Math.max(dt, 0.001); P.x = nx; P.z = nz;
+  P.vy -= 22 * dt; P.y += P.vy * dt; const gy = H(P.x, P.z); if (P.y <= gy) { P.y = gy; P.vy = 0; P.onGround = true; }
+  if (mag > 0.1) P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), dt * 12);
+  // stealth
+  const night = isNight(), cov = inCover(P.x, P.z); P.sheltered = roofs.some(r => Math.abs(r.x - P.x) < 1.6 && Math.abs(r.z - P.z) < 1.6);
+  let vis = P.sheltered ? 0.1 : cov ? (P.crouch ? 0.07 : 0.65) : P.crouch ? 0.55 : 1; if (P.tools.cloak) vis *= 0.72; if (P.torchOn && night) vis = Math.max(vis, 0.3) * 1.5;
+  P.vis = vis; P.hidden = vis < 0.15; P.noise = P.speed > 8 ? 36 : P.speed > 3.2 ? 10 : 0;
+  // survival
+  const nearFire = fires.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 9);
+  P.food = Math.max(0, P.food - dt * (wantSprint ? 0.5 : 0.25));
+  let dw = night ? -0.9 : 2; if (night) { if (P.sheltered) dw *= 0.5; if (P.tools.cloak) dw *= 0.5; if (P.torchOn) dw = 0.4; } if (nearFire) dw = 8;
+  P.warm = clamp(P.warm + dw * dt, 0, 100);
+  if (P.food <= 0) P.hp -= 1.5 * dt; if (P.warm <= 0) P.hp -= 2 * dt; if (P.food > 45 && P.warm > 30) P.hp = Math.min(100, P.hp + dt);
+  if (P.hp <= 0) die(P.warm <= 0 ? 'The cold took you.' : 'You starved.');
+  me.position.set(P.x, P.y + hum(P.x, P.z), P.z); me.rotation.y = P.yaw; animGnome(me, P.speed, clock, P.crouch, P.torchOn);
+}
+
+/* ---------- world over time ---------- */
+let nightF = 0;
+function updateWorld(dt) {
+  if (amHost()) { dayPhase += dt / DAY_LEN; if (dayPhase >= 1) { dayPhase -= 1; dayNum++; if (!P.dead && started) { P.nights++; toast(`Dawn. You have survived ${P.nights} night${P.nights > 1 ? 's' : ''}.`); saveLocal(); } } } else dayPhase = (dayPhase + dt / DAY_LEN) % 1;
+  nightF = sstep(NIGHT_AT - 0.06, NIGHT_AT + 0.04, dayPhase) - sstep(0.95, 1, dayPhase);
+  const dusk = Math.max(0, 1 - Math.abs(dayPhase - (NIGHT_AT - 0.03)) / 0.06) + Math.max(0, 1 - Math.abs(dayPhase - 0.985) / 0.03) * 0.6;
+  worldVisuals();
+  for (const e of embers) if (!e.got) { e.g.position.y = GY(e.x, e.z) + 1.3 + Math.sin(clock * 1.5 + e.x) * 0.25; e.g.rotation.y += dt; }
+  for (const r of resources) if (!r.alive && clock > r.at && Math.hypot(r.x - P.x, r.z - P.z) > 14) { r.alive = true; resMesh[r.type].setMatrixAt(r.i, r.mat); resMesh[r.type].instanceMatrix.needsUpdate = true; }
+  for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.vy -= 22 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.m.position.y <= H(s.m.position.x, s.m.position.z) || inTree(s.m.position.x, s.m.position.z)) { const x = s.m.position.x, z = s.m.position.z; scene.remove(s.m); shots.splice(i, 1); sfx.tok(); if (amHost()) noiseAt(x, z); else nzVal = [Math.round(x), Math.round(z), ++nzSeq]; } }
+  // fire and torch lights: nearest five sources get a real light
+  const src = []; if (P.torchOn && !P.dead) src.push([P.x + Math.sin(P.yaw) * 0.6 + Math.cos(P.yaw) * 0.3, P.y + hum(P.x, P.z) + 2.3, P.z + Math.cos(P.yaw) * 0.6 - Math.sin(P.yaw) * 0.3, 15]);
+  for (const r of remotes.values()) if (r.f & 2 && !(r.f & 8)) src.push([r.x + Math.sin(r.yaw) * 0.6 + Math.cos(r.yaw) * 0.3, r.y + hum(r.x, r.z) + 2.3, r.z + Math.cos(r.yaw) * 0.6 - Math.sin(r.yaw) * 0.3, 15]);
+  for (const f of fires) { src.push([f.x, f.y + 1.2, f.z, 75]); const fl = f.obj.userData.flame; if (fl) { const s = 0.85 + Math.sin(clock * 19 + f.x) * 0.12 + Math.sin(clock * 31 + f.z) * 0.1; fl.scale.set(s, s * (1 + Math.sin(clock * 11 + f.x) * 0.15), s); } }
+  src.sort((a, b) => ((a[0] - P.x) ** 2 + (a[2] - P.z) ** 2) - ((b[0] - P.x) ** 2 + (b[2] - P.z) ** 2));
+  firePool.forEach((l, i) => { const s = src[i]; if (!s) { l.intensity = 0; return; } l.position.set(s[0], s[1], s[2]); l.intensity = s[3] * (0.88 + Math.sin(clock * 17 + i * 3) * 0.08 + Math.sin(clock * 29 + i) * 0.05) * lerp(0.45, 1, nightF); });
+  if (ghost) { const [x, y, z] = ghostPos(); ghost.position.set(x, y, z); ghost.rotation.y = buildR * Math.PI / 2; const m = canAfford(PIECES[buildT].cost) ? ghostOk : ghostNo; ghost.traverse(o => { if (o.isMesh) o.material = m; }); }
+}
+/* ---------- HUD refresh ---------- */
+let hudT = 0;
+function updateHud(dt) {
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+  hudT -= dt; if (hudT > 0) return; hudT = 0.12; findNear();
+  const w = (id, v) => { $(id).firstElementChild.style.width = clamp(v, 0, 100) + '%'; }; w('bHp', P.hp); w('bFood', P.food); w('bWarm', P.warm); w('bStam', P.stam);
+  for (const k in chips) { chips[k].ct.textContent = P.inv[k]; chips[k].b.style.opacity = P.inv[k] ? 1 : 0.55; }
+  const night = isNight(), left = night ? (1 - dayPhase) * DAY_LEN : (NIGHT_AT - dayPhase) * DAY_LEN, mm = Math.floor(left / 60), ss = String(Math.floor(left % 60)).padStart(2, '0');
+  $('clock').textContent = night ? `Night ${dayNum} · dawn in ${mm}:${ss}` : `Day ${dayNum} · dark in ${mm}:${ss}`;
+  let aw = 0, hunted = false, nearD = 999; for (const T of trolls) { const d = Math.hypot(T.x - P.x, T.z - P.z); nearD = Math.min(nearD, d); if (d < 95) { aw = Math.max(aw, T.aware); if (T.state === CHASE || T.state === SWING) hunted = true; } }
+  $('eye').firstElementChild.style.width = clamp(aw, 0, 1) * 100 + '%'; $('eye').firstElementChild.style.background = hunted ? 'var(--red)' : 'var(--amber)';
+  $('eyeL').textContent = hunted ? 'hunted' : aw > 0.35 ? 'something heard you' : P.hidden ? 'hidden' : P.crouch ? 'sneaking' : 'unseen'; $('eyeL').style.color = hunted ? 'var(--red)' : P.hidden ? 'var(--green)' : 'var(--dim)';
+  $('vig').style.boxShadow = `inset 0 0 120px 40px rgba(160,20,10,${hunted ? 0.45 : P.hp < 30 ? 0.3 : 0})`;
+  $('bSneak').classList.toggle('on', P.crouch); $('bTorch').classList.toggle('on', P.torchOn); $('bTorch').style.opacity = P.tools.torch ? 1 : 0.45; $('bThrow').style.opacity = P.tools.sling && P.inv.pebble ? 1 : 0.45;
+  const key = TOUCH ? '' : ' [E]';
+  $('prompt').textContent = buildT >= 0 ? `${PIECES[buildT].n}: ${costText(PIECES[buildT].cost)}` : nearEmber ? 'Take the ember seed' + key : nearRes ? 'Gather ' + RT[nearRes.type].n.toLowerCase() + key : '';
+  $('bUse').textContent = nearEmber ? 'Take ember' : nearRes ? 'Gather ' + RT[nearRes.type].n : 'Use';
+  $('bPlace').disabled = buildT >= 0 && !canAfford(PIECES[buildT].cost);
+  const got = embers.filter(e => e.got).length; let h;
+  if (P.dead) h = '';
+  else if (hunted) h = 'A troll is hunting you. Get behind a trunk to break its sight, then sneak into tall grass. Or reach a fire.';
+  else if (night && P.warm < 35 && !P.torchOn) h = 'You are freezing. Light a torch or get to a campfire.';
+  else if (P.food < 30) h = 'You are starving. Tap Mushroom or Berry in your pack to eat.';
+  else if (!P.tools.torch) h = canAfford({ twig: 2, resin: 1 }) ? 'Open Craft and make a torch before dark.' : 'Gather 2 twigs and 1 resin (amber drops on tree roots) for a torch.';
+  else if (!fires.length) h = canAfford(PIECES[3].cost) ? 'Open Craft and build a campfire. Trolls will not come near it.' : 'Gather 3 twigs, 3 pebbles and 1 resin for a campfire.';
+  else if (nearD < 60 && !P.hidden) h = 'A troll is close. Sneak, and stay in grass or ferns.';
+  else if (got < EMBERS) h = `Find the ember seeds: orange lights deep in the woods (${got}/${EMBERS}).`;
+  else h = 'Keep your camp alive.';
+  $('hint').textContent = h;
+}
+
+/* ---------- save ---------- */
+const snapshot = () => ({ v: 1, started, name: P.name, color: P.color, inv: P.inv, tools: P.tools, nights: P.nights, embers: P.embers, pieces: encPieces(myPieces), pos: [P.x, P.z], hp: P.hp, food: P.food, warm: P.warm, day: dayPhase, dn: dayNum, torchOn: P.torchOn });
+function saveLocal() { try { localStorage.setItem('gloamwood-save-v1', JSON.stringify(snapshot())); } catch { } }
+function restore(d, full) {
+  if (!d || d.v !== 1) return; P.name = String(d.name || 'Goblin').slice(0, 12); P.color = clamp(d.color | 0, 0, HATS.length - 1);
+  for (const k in P.inv) P.inv[k] = clamp(d.inv?.[k] | 0, 0, 999); for (const k in P.tools) P.tools[k] = !!d.tools?.[k];
+  P.nights = d.nights | 0; P.embers = Array.isArray(d.embers) ? d.embers.map(v => v | 0).filter(v => v >= 0 && v < EMBERS) : [];
+  for (const p of myPieces) pieceRoot.remove(p.obj); myPieces = decPieces(d.pieces).map(placePieceObj); reindexPieces(); bDirty = true; applyEmbers();
+  if (full) { if (Array.isArray(d.pos)) { P.x = num(d.pos[0]); P.z = num(d.pos[1]); P.y = H(P.x, P.z); } P.hp = clamp(num(d.hp, 100), 1, 100); P.food = clamp(num(d.food, 100), 0, 100); P.warm = clamp(num(d.warm, 100), 0, 100); dayPhase = clamp(num(d.day, 0.12), 0, 0.999); dayNum = Math.max(1, d.dn | 0); P.torchOn = !!d.torchOn && P.tools.torch; }
+}
+
+/* ---------- look of the world over the day: sun path, fog, sky, light colours, shadow that follows you ---------- */
+const WV = {
+  fogDay: new THREE.Color(0x4f5d42), fogDusk: new THREE.Color(0x70482f), fogNight: new THREE.Color(0x06090e),
+  topDay: new THREE.Color(0x7d9088), topDusk: new THREE.Color(0x4a3a48), topNight: new THREE.Color(0x03060c),
+  scDay: new THREE.Color(0xffc27a), scDusk: new THREE.Color(0xff7a3a), scNight: new THREE.Color(0x5a78b0),
+  sunDay: new THREE.Color(0xffe2b8), sunDusk: new THREE.Color(0xff9a52), sunNight: new THREE.Color(0x8aa6e8),
+  hSkyDay: new THREE.Color(0xa8b8a0), hSkyNight: new THREE.Color(0x2a3a56), hGrDay: new THREE.Color(0x4a3a24), hGrNight: new THREE.Color(0x0c0e12),
+  shaft: new THREE.Color(0xffd49a), moteDay: new THREE.Color(0xffe8c0), moteNight: new THREE.Color(0x9fb8ff),
+  sunD: new THREE.Vector3(), moonD: new THREE.Vector3(0.45, 0.72, -0.53).normalize(), c: new THREE.Color(), up: new THREE.Vector3(0, 1, 0), r: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3()
+};
+{ const c = sun.shadow.camera; c.far = 1100; c.updateProjectionMatrix(); sun.shadow.bias = -0.0001; }
+function worldVisuals() {
+  const n = nightF, V = WV, dusk = Math.max(0, 1 - Math.abs(dayPhase - (NIGHT_AT - 0.03)) / 0.07) + Math.max(0, 1 - Math.abs(dayPhase - 0.985) / 0.03) * 0.6, dk = Math.min(1, dusk) * (1 - n * 0.7);
+  const dp = clamp(dayPhase / NIGHT_AT, 0, 1), el = 0.08 + 0.95 * Math.sin(Math.PI * (0.1 + 0.85 * dp)), az = lerp(-1.9, 1.3, dp);
+  V.sunD.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  const sd = U.sunDir.value.copy(V.sunD).lerp(V.moonD, n).normalize();
+  scene.fog.color.copy(V.fogDay).lerp(V.fogNight, n).lerp(V.fogDusk, dk * 0.55); scene.background.copy(scene.fog.color);
+  scene.fog.density = lerp(0.0062, 0.0085, n); U.hfog.value = lerp(0.011, 0.016, n);
+  U.scatter.value.copy(V.scDay).multiplyScalar(0.3).lerp(V.c.copy(V.scDusk).multiplyScalar(0.6), dk).lerp(V.c.copy(V.scNight).multiplyScalar(0.05), n);
+  skyMat.uniforms.uHor.value.copy(scene.fog.color); skyMat.uniforms.uTop.value.copy(V.topDay).lerp(V.topNight, n).lerp(V.topDusk, dk * 0.5); skyMat.uniforms.uDay.value = 1 - n;
+  hemi.color.copy(V.hSkyDay).lerp(V.hSkyNight, n); hemi.groundColor.copy(V.hGrDay).lerp(V.hGrNight, n); hemi.intensity = lerp(3.2, 1.0, n);
+  sun.color.copy(V.sunDay).lerp(V.sunDusk, dk).lerp(V.sunNight, n); sun.intensity = lerp(lerp(3.4, 2.6, dk), 0.55, n);
+  const tx = P.x - Math.sin(cam.yaw) * 10, tz = P.z - Math.cos(cam.yaw) * 10;
+  V.t.set(tx, P.y, tz);
+  if (sun.castShadow) {   // snap to whole shadow texels in light space so edges do not crawl as you walk
+    V.r.crossVectors(V.up, sd).normalize(); V.u.crossVectors(sd, V.r); const tex = 92 / sun.shadow.mapSize.x;
+    const a = Math.round(V.t.dot(V.r) / tex) * tex, b = Math.round(V.t.dot(V.u) / tex) * tex, c = V.t.dot(sd);
+    V.t.copy(V.r).multiplyScalar(a).addScaledVector(V.u, b).addScaledVector(sd, c);
+  }
+  sun.target.position.copy(V.t); sun.position.copy(V.t).addScaledVector(sd, 700); sun.target.updateMatrixWorld();
+  sky.position.copy(camera.position);
+  flies.material.opacity = n * (0.55 + 0.3 * Math.sin(clock * 2));
+  if (n > 0.01) { const b = flies.userData.base, p = flies.geometry.attributes.position.array; for (let i = 0; i < p.length; i += 3) { const s = i * 0.37; p[i] = b[i] + Math.sin(clock * 0.6 + s) * 1.3; p[i + 1] = b[i + 1] + Math.sin(clock * 0.9 + s * 1.7) * 0.6; p[i + 2] = b[i + 2] + Math.cos(clock * 0.5 + s * 0.8) * 1.3; } flies.geometry.attributes.position.needsUpdate = true; }
+  moon.material.opacity = n * 0.8; moon.position.copy(camera.position).addScaledVector(V.moonD, 420);
+  glowCapMat.emissiveIntensity = 0.3 + n * 2.8; flowerHeadMat.emissiveIntensity = n * 0.3;
+  pM.coals.emissiveIntensity = 2.1 + Math.sin(clock * 3.1) * 0.4 + Math.sin(clock * 7.3) * 0.25;
+  shafts.material.uniforms.uCol.value.copy(V.shaft).multiplyScalar(0.085 * (1 - n) * (1 + dk * 0.9)).lerp(V.c.copy(V.moteNight).multiplyScalar(0.012), n);
+  motes.material.uniforms.uCol.value.copy(V.moteDay).lerp(V.moteNight, n).multiplyScalar(lerp(1.1, 0.35, n));
+  if (gradePass) gradePass.uniforms.uTime.value = clock;
+  uTime.value = clock;
+}
+
+/* ---------- camera: close over the right shoulder, pulls in rather than clipping a trunk ---------- */
+function updateCamera(dt) {
+  const tx = P.x, ty = P.y + hum(P.x, P.z) + (P.crouch ? 1.05 : 1.45), tz = P.z; let d = cam.dist * (P.crouch ? 0.85 : 1);
+  const cp = Math.cos(cam.pitch), ox = Math.sin(cam.yaw) * cp, oy = Math.sin(cam.pitch), oz = Math.cos(cam.yaw) * cp, sh = 0.55 * clamp(d / 4.6, 0.45, 1.2);
+  const bx = tx + Math.cos(cam.yaw) * sh, bz = tz - Math.sin(cam.yaw) * sh;
+  for (; d > 0.9; d -= 0.3) if (!inTree(bx + ox * d, bz + oz * d, 0.5)) break;
+  const cx = bx + ox * d, cz = bz + oz * d, cy = Math.max(ty + oy * d, GY(cx, cz) + 0.3);
+  cam.shake = Math.max(0, cam.shake - dt * 1.4); const s2 = cam.shake * cam.shake;
+  camera.position.set(cx + (Math.random() - 0.5) * s2, cy + (Math.random() - 0.5) * s2, cz + (Math.random() - 0.5) * s2);
+  camera.lookAt(bx, ty + 0.15 - Math.min(0, cam.pitch) * d * 1.9, bz);
+}
+
+/* ---------- post: bloom on bright things, then a film grade (split tone, soft contrast, vignette, grain) ---------- */
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+  float hh( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+  void main() { vec3 c = texture2D( tDiffuse, vUv ).rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+    c += mix( vec3( -0.012, 0.01, 0.02 ), vec3( 0.035, 0.012, -0.022 ), smoothstep( 0.12, 0.7, l ) );
+    c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 ); l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.08 );
+    vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y; c *= mix( 0.6, 1.0, smoothstep( 0.95, 0.22, length( q ) ) );
+    c += ( hh( floor( vUv * uRes ) + fract( uTime * 7.13 ) * 113.0 ) - 0.5 ) * 0.04;
+    gl_FragColor = vec4( max( c, 0.0 ), 1.0 ); }`
+};
+function applyTier(name) {
+  if (!TIERS[name]) return; tier = name; const T = TIERS[name];
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, T.pr));
+  const sh = T.shadow > 0;
+  if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+  sun.castShadow = sh;
+  if (sh && sun.shadow.mapSize.x !== T.shadow) { sun.shadow.mapSize.set(T.shadow, T.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  for (const m of tierMeshes) m.count = Math.floor(m.userData.full * (m.userData.kind === 'grass' ? T.grass : T.decor));
+  for (const m of [grassMat, fernMat, canopyMat, leafMat, flowerHeadMat, needleMat]) if (m && m.alphaToCoverage !== T.msaa > 0) { m.alphaToCoverage = T.msaa > 0; m.needsUpdate = true; }
+  if (composer) { bloomPass.dispose(); composer.dispose(); composer = bloomPass = gradePass = null; }
+  if (T.post) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: T.msaa }));
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 1.0);
+    if (T.bloom < 1) { const ss = bloomPass.setSize.bind(bloomPass), k = T.bloom; bloomPass.setSize = (w, h) => ss(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))); }
+    composer.addPass(bloomPass); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass);
+  }
+  shafts.visible = motes.visible = T.fx;
+  $('shade').classList.toggle('hide', T.post);
+  resize(); gfxUI();
+}
+function gfxUI() {
+  for (const b of $('gfx').children) b.classList.toggle('sel', b.dataset.q === gfxPref);
+  $('gfxNote').textContent = (gfxPref === 'auto' ? `Auto picked ${TIERS[tier].name}, and drops a step if the game runs slow. ` : '') + (tier === 'low' ? 'Low: no shadows or glow, for older phones.' : tier === 'medium' ? 'Medium: shadows and glow at lower resolution.' : 'High: sharp shadows, glow and full grass.');
+}
+for (const b of $('gfx').children) b.onclick = () => { gfxPref = b.dataset.q; try { localStorage.setItem('gloamwood-gfx', gfxPref); } catch { } applyTier(gfxPref === 'auto' ? (TOUCH ? 'medium' : 'high') : gfxPref); };
+// auto mode: after a short warm-up, measure in 5 s windows and step down a tier if frames are slow
+let pfWarm = 4, pfN = 0, pfS = 0;
+function perfTick(raw) {
+  if (gfxPref !== 'auto' || !started || document.hidden || !(raw > 0) || raw > 0.25) return;
+  if (pfWarm > 0) { pfWarm -= raw; return; }
+  pfN++; pfS += raw; if (pfS < 5) return;
+  const fps = pfN / pfS; pfN = pfS = 0;
+  const next = tier === 'high' && fps < 42 ? 'medium' : tier === 'medium' && fps < 28 ? 'low' : null;
+  if (next) { applyTier(next); pfWarm = 3; toast(`Graphics set to ${TIERS[next].name} to keep the game smooth.`); }
+}
+applyTier(tier);
+
+/* ---------- menu and start ---------- */
+$('ctl').textContent = TOUCH ? 'Left thumb moves (push to the edge to run). Right thumb looks around. Tap pack items to eat.' : 'WASD move, Shift run, drag mouse to look, Space jump, C sneak, E gather, F torch, Q throw, B craft and build, R rotate, click to place.';
+HATS.forEach((h, i) => { const b = document.createElement('button'); b.style.background = '#' + h.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Hood colour ' + (i + 1)); b.onclick = () => { P.color = i; pickHat(); }; $('hats').append(b); });
+function pickHat() { [...$('hats').children].forEach((b, i) => b.classList.toggle('sel', i === P.color)); me.userData.hatM.color.setHex(HATS[P.color]); }
+function enter() {
+  P.name = ($('name').value.trim() || 'Goblin').slice(0, 12); pickHat(); if (P.tools.cloak) setCloak(me, true);
+  $('menu').classList.add('hide'); $('hud').classList.remove('hide'); initAudio();
+  if (!started) { started = true; toast('Dark comes soon. Gather twigs and resin for a torch.'); }
+  saveLocal();
+}
+$('go').onclick = enter;
+function boot(hot) {
+  $('go').disabled = false; $('go').textContent = 'Enter the forest';
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('gloamwood-save-v1') || 'null'); } catch { }
+  if (hot && hot.v === 1) restore(hot, true); else if (saved) restore(saved, false);
+  $('name').value = P.name === 'Goblin' || P.name === 'Gnome' ? '' : P.name; pickHat();
+  if (hot && hot.started) enter();
+  initNet();
+  try { window.claude?.hot?.snapshot?.(snapshot); } catch { }
+  setInterval(() => { if (started) saveLocal(); }, 15000);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- main loop ---------- */
+let clock = 0, lastT = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const raw = (t - lastT) / 1000, dt = Math.min(0.05, raw || 0.016); lastT = t; clock += dt; perfTick(raw);
+  if (started) updatePlayer(dt); else { cam.yaw += dt * 0.05; me.position.set(P.x, P.y + hum(P.x, P.z), P.z); }
+  updateTrolls(dt); netTick(dt); updateWorld(dt); updateCamera(dt); if (started) updateHud(dt);
+  if (composer) composer.render(dt); else renderer.render(scene, camera);
+}
+window.__game = { P, trolls, cam, embers, fires: () => fires, step: frame, set phase(v) { dayPhase = v; }, get phase() { return dayPhase; }, startBuild, placePiece, use, resources, remotes, amHost, gfx: applyTier, get tier() { return tier; } };
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? null);
+</script>
+</body>
+</html>
